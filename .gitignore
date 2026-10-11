@@ -1,0 +1,14 @@
+.venv/
+.DS_Store
+~$*.pptx
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.env
+.env.*
+data/raw/
+data/interim/
+data/processed/
+models/
+outputs/
