@@ -1,6 +1,6 @@
 # College Football Transfer Fit
 
-CS230 research project to predict a transfer player's first-season opportunity and production at a destination. The first research question is whether destination context improves forecasts beyond player history. See the [working outline](docs/cfb_transfer_fit_outline_draft.md) for the prediction task, experiments, and research safeguards.
+CS230 research project to predict a transfer player's first-season opportunity and production at a destination. The project tests destination context, same-school next-season pretraining followed by transfer fine-tuning, and sequence modeling of player histories. Pretraining and season-level sequences are required contributions; destination-roster attention is future work. See the [working outline](docs/cfb_transfer_fit_outline_draft.md) for the prediction task, experiments, and research safeguards.
 
 ## Start here
 
@@ -14,6 +14,6 @@ The [Phase 0 CFBD audit](docs/phase0_data_audit.md) has a first live probe and r
 
 ## First milestone
 
-Audit recent completed FBS-to-FBS transfers and the available first-season labels. Document player linkage, target coverage, and which features were available at the prediction cutoff. Choose the initial position, labels, and cutoff from that evidence before training a player-only MLP and destination-aware comparisons.
+Audit recent completed FBS-to-FBS transfers and the available first-season labels. Document player linkage, target coverage, and which features were available at the prediction cutoff. Freeze positions, labels, and the cutoff from that evidence. Review the [2014–2024 same-school audit](docs/same_school_data_audit.md), finish transfer-specific history-depth and historical identity/position checks, then freeze the data before training MLP/GRU scratch-versus-pretrained comparisons.
 
 Keep source records with retrieval metadata. Do not commit API keys, raw data, derived datasets, model checkpoints, or generated outputs.

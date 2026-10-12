@@ -45,6 +45,18 @@ uv run python scripts/phase0_audit.py \
 
 On an empty cache this makes eight requests. Inspect the saved responses and summary before expanding the scope. `--reuse-raw` reuses matching cached responses but **still downloads missing ones**; it is not an offline mode. Omitting the flag refreshes the probe's responses and overwrites their existing snapshots.
 
+## Same-school pretraining audit
+
+See [same-school audit findings](same_school_data_audit.md) for the 2014–2024 outcome counts, three-season history coverage, fold overlap, exclusions, and identity/position limitations. With the populated cache, run offline:
+
+```sh
+.venv/bin/python scripts/audit_same_school.py
+```
+
+The audit reads 2011–2024 rosters, FBS membership, and regular-season passing/rushing/receiving statistics, plus 2021–2024 portal snapshots. A completely empty cache requires 74 data requests; this audit needed 45 new snapshots. It also requires `outputs/phase0_final_check.json` for held-out transfer overlap. To fetch missing snapshots, export `CFBD_API_KEY`, check remaining monthly usage and estimate uncached requests, then add `--fetch-missing`. Requests are sequential, cache reuse is enabled, and failures stop the audit. The script does not load `.env`.
+
+Missing targets remain unknown; the report does not reconcile them against boxes or produce finalized model features. Returned roster positions and stat/roster aliases require review before training.
+
 ## Endpoint map for this audit
 
 These parameter combinations match the repository's scripts. Verify additional filters in the official [player](https://api.collegefootballdata.com/api/players), [team](https://api.collegefootballdata.com/api/teams), [stats](https://api.collegefootballdata.com/api/stats), and [game](https://api.collegefootballdata.com/api/games) references.
