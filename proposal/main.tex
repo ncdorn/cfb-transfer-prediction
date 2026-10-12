@@ -1,0 +1,108 @@
+\documentclass{article}
+
+% CS230 project proposal template, built on the official NeurIPS 2026 style file.
+% It uses the same setup as final_report_template/ so the proposal, milestone, and
+% final report share one look. Keep the [final] option: it prints the author block
+% and omits line numbers.
+% natbib is loaded by the style file; this makes citations numeric, e.g. [1, 2].
+% Remove the next line for author-year citations, e.g. (Vaswani et al., 2017).
+\PassOptionsToPackage{numbers,compress}{natbib}
+\usepackage[final]{neurips_2026}
+
+% to avoid loading the natbib package, add option nonatbib:
+%    \usepackage[final,nonatbib]{neurips_2026}
+
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage{xcolor}         % colors
+\usepackage{graphicx}       % figures
+% Page limit for the proposal, used in the text below. Update it here only.
+\newcommand{\pagelimit}{2}
+
+% Put the project category in parentheses on the line below the title. Pick one of:
+% Computer Vision, Natural Language Processing, Generative Modeling,
+% Speech Recognition, Reinforcement Learning, Healthcare, Others (please specify).
+\title{Does the Destination Matter? Forecasting College Football Transfers' First-Season Production \\[0.4em]
+  \large (Others: Sports Analytics / Tabular Deep Learning)}
+
+% List the full name and SUNet ID of every team member.
+\author{%
+  Nicholas Dorn \\
+  \texttt{ndorn@stanford.edu} \\
+  \And
+  Reese Dunne \\
+  \texttt{radunne@stanford.edu} \\
+}
+
+\begin{document}
+
+\maketitle
+
+\section{Problem Description}
+Before 2021, college football players transferring to another university had to sit out one year before becoming eligible to play. A 2021 rule made athletes immediately eligible after their first transfer \cite{ncaa2021transfer}, and a 2024 rule extended this to every transfer \cite{ncaa2024transfer}. With that barrier gone, FBS-to-FBS transfers in our data tripled from 732 in 2021 to 2,261 in 2025. Athletes choosing among offers, and programs allocating roster spots and NIL budgets, need to know how a player will fare at a specific destination, yet few public models forecast this.
+
+The input to our algorithm is a transfer's statistics from up to three prior seasons and the destination's
+prior-season team statistics, available by an August~1 preseason cutoff. MLPs and a sequence-based two-encoder
+network predict first-season regular-season opportunity and production: QB pass attempts and yards, RB carries and rushing yards, and WR/TE receptions and receiving yards. Our main question is whether destination context improves forecasts beyond player history; we also test whether same-school pretraining and sequence modeling of player histories each help. CFBD does not record when a destination became known, so this is a retrospective preseason benchmark, and all claims are predictive, not causal.
+
+
+\section{Challenges}
+The main challenge is small tabular data: about 835 labeled training events, where
+tree ensembles often beat neural networks \cite{grinsztajn2022tree}. We address it by pretraining on roughly 20 times as many labeled same-school seasons, pooling positions with position-specific heads, and using small, regularized networks tested against strong tree baselines. A second challenge is leakage: every feature, pretraining example, and fitted transformation must respect each fold's temporal boundary. A third is high outcome uncertainty: a player may transfer again, get injured, or lose production for reasons absent from our data, so we report error intervals and examine the largest misses rather than only average accuracy.
+
+
+\section{Dataset}
+We use the public CollegeFootballData (CFBD) API \cite{cfbd}: portal records, rosters, and player and team statistics, saved as timestamped snapshots. Our audit found 2,366 FBS-to-FBS QB/RB/WR/TE transfers (2021–2025); 1,983 have a roster-ID link, a verified label, and a pre-cutoff portal date. We split by season, mimicking forecasts of an unseen year. Models are selected over two rounds, 2021–22 → 2023 and 2021–23 → 2024 (train/validation sizes 473/362 and 835/510), then refit on 2021–24 and tested once on 2025 (638). For pretraining, our audit of 2014–2024 outcome seasons (histories from 2011) found 31,398 same-school transitions: the same roster ID and name at the same FBS school in consecutive seasons. Of these, 18,533 from 9,255 athletes have observed labels. Each fold pretrains only on outcomes before its held-out season: 15,380, 16,997, and 18,533 labeled transitions for 2023, 2024, and 2025.
+
+
+\section{Preprocessing}
+Portal entries are linked to roster IDs by exact normalized name matches at both schools; ambiguous cases are excluded. Transfer labels are observed values or zeros verified by
+reconciling game box scores with team totals; all others are masked. Same-school transitions that conflict with portal or other-school stat records are excluded, and their missing labels stay masked rather than zero, since no box-score reconciliation was done for that corpus. Histories carry value, observation, and padding masks. Imputation and scaling are fitted on training years only, with explicit missingness flags.
+
+\section{Learning Method}
+We train three networks with position-specific output heads \cite{caruana1997multitask}:
+(1)~a player-only MLP $f(x_p)$; (2)~a destination-aware MLP $f([x_p, x_d])$; and (3)~a two-encoder
+model $g(h_p(H_p), h_d(x_d))$, where $h_p$ is a one-layer GRU \cite{cho2014gru} over up to three ordered prior seasons $H_p$
+and $h_d$ is an MLP. Each minimizes a masked
+Huber loss \cite{huber1964robust},
+\[
+\mathcal{L} = \frac{1}{\sum_{i,k} m_{ik}} \sum_{i,k} m_{ik}\, \ell_\delta\!\left(\frac{y_{ik} - \hat{y}_{ik}}{s_k}\right),
+\]
+over transfers $i$ and targets $k$, where $s_k$ is a training-set target scale and $m_{ik}=1$ only for
+verified labels, optimized with AdamW \cite{loshchilov2019adamw} and early stopping. Our two contributions
+are \textbf{same-school pretraining}, in which the player encoder and heads learn next-season production on a fold-specific corpus before
+fine-tuning on transfers with freshly initialized destination and fusion layers \cite{erhan2010pretraining}, and
+\textbf{sequence modeling} of player histories. A $2\times2$ comparison of a flattened-history MLP and the GRU, each trained from
+scratch and pretrained, with matched inputs and tuning budgets, isolates each effect. Baselines are persistence (last season's
+value), ridge regression, and gradient-boosted trees \cite{chen2016xgboost}, each with and without
+destination features. We implement networks in PyTorch and baselines in scikit-learn and XGBoost,
+building on tabular deep learning \cite{gorishniy2021revisiting} and sports player evaluation
+\cite{yurko2019nflwar, decroos2019actions}. As future work, if time permits, we will replace the fixed destination
+vector with an attention encoder over the destination roster, so the model can learn whom the player competes with
+for playing time; this requires roster snapshots dated before the cutoff and omits the focal player from the roster.
+
+\section{Evaluation}
+Our primary metric is MAE per position and target, with RMSE to expose large misses; the 2025 test
+season is used once, after model selection on the validation rounds. Comparisons are paired on the
+same transfers, with bootstrap intervals resampled by athlete, and ablations of destination features,
+encoder design, and pretraining. Many held-out transfers also appear earlier as same-school continuers
+(418 of 638 in 2025), so we also report an unseen-athlete experiment with their IDs purged from both
+pretraining and transfer training. We expect learning curves, error by position and history depth, and case
+studies. Success means the destination-aware model lowers MAE relative to the player-only model with an
+interval excluding zero.
+
+\section*{References}
+\renewcommand{\bibsection}{}   % the "References" heading is already typeset above
+\medskip
+{\small
+\bibliographystyle{unsrtnat}  % numbered in order of first citation
+\bibliography{references}
+}
+
+\end{document}

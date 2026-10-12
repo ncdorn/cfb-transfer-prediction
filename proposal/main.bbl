@@ -1,0 +1,97 @@
+\begin{thebibliography}{13}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[{NCAA}(2021)]{ncaa2021transfer}
+{NCAA}.
+\newblock {DI Council} adopts new transfer legislation.
+\newblock
+  \url{https://www.ncaa.org/news/2021/4/15/di-council-adopts-new-transfer-legislation.aspx},
+  April 2021.
+
+\bibitem[{NCAA}(2024)]{ncaa2024transfer}
+{NCAA}.
+\newblock {Division I Council} approves changes to transfer rules.
+\newblock
+  \url{https://www.ncaa.org/news/2024/4/17/media-center-division-i-council-approves-changes-to-transfer-rules.aspx},
+  April 2024.
+
+\bibitem[Grinsztajn et~al.(2022)Grinsztajn, Oyallon, and
+  Varoquaux]{grinsztajn2022tree}
+L{\'e}o Grinsztajn, Edouard Oyallon, and Ga{\"e}l Varoquaux.
+\newblock Why do tree-based models still outperform deep learning on typical
+  tabular data?
+\newblock In \emph{Advances in Neural Information Processing Systems, Datasets
+  and Benchmarks Track}, volume~35, 2022.
+
+\bibitem[{CollegeFootballData.com}(2026)]{cfbd}
+{CollegeFootballData.com}.
+\newblock {CollegeFootballData.com API}.
+\newblock \url{https://api.collegefootballdata.com}, 2026.
+\newblock Accessed October 2026.
+
+\bibitem[Caruana(1997)]{caruana1997multitask}
+Rich Caruana.
+\newblock Multitask learning.
+\newblock \emph{Machine Learning}, 28\penalty0 (1):\penalty0 41--75, 1997.
+
+\bibitem[Cho et~al.(2014)Cho, van Merri{\"e}nboer, Gulcehre, Bahdanau,
+  Bougares, Schwenk, and Bengio]{cho2014gru}
+Kyunghyun Cho, Bart van Merri{\"e}nboer, Caglar Gulcehre, Dzmitry Bahdanau,
+  Fethi Bougares, Holger Schwenk, and Yoshua Bengio.
+\newblock Learning phrase representations using {RNN} encoder-decoder for
+  statistical machine translation.
+\newblock In \emph{Proceedings of the 2014 Conference on Empirical Methods in
+  Natural Language Processing (EMNLP)}, pages 1724--1734, 2014.
+
+\bibitem[Huber(1964)]{huber1964robust}
+Peter~J. Huber.
+\newblock Robust estimation of a location parameter.
+\newblock \emph{The Annals of Mathematical Statistics}, 35\penalty0
+  (1):\penalty0 73--101, 1964.
+
+\bibitem[Loshchilov and Hutter(2019)]{loshchilov2019adamw}
+Ilya Loshchilov and Frank Hutter.
+\newblock Decoupled weight decay regularization.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2019.
+
+\bibitem[Erhan et~al.(2010)Erhan, Bengio, Courville, Manzagol, Vincent, and
+  Bengio]{erhan2010pretraining}
+Dumitru Erhan, Yoshua Bengio, Aaron Courville, Pierre-Antoine Manzagol, Pascal
+  Vincent, and Samy Bengio.
+\newblock Why does unsupervised pre-training help deep learning?
+\newblock \emph{Journal of Machine Learning Research}, 11:\penalty0 625--660,
+  2010.
+
+\bibitem[Chen and Guestrin(2016)]{chen2016xgboost}
+Tianqi Chen and Carlos Guestrin.
+\newblock {XGBoost}: A scalable tree boosting system.
+\newblock In \emph{Proceedings of the 22nd ACM SIGKDD International Conference
+  on Knowledge Discovery and Data Mining}, pages 785--794, 2016.
+
+\bibitem[Gorishniy et~al.(2021)Gorishniy, Rubachev, Khrulkov, and
+  Babenko]{gorishniy2021revisiting}
+Yury Gorishniy, Ivan Rubachev, Valentin Khrulkov, and Artem Babenko.
+\newblock Revisiting deep learning models for tabular data.
+\newblock In \emph{Advances in Neural Information Processing Systems},
+  volume~34, 2021.
+
+\bibitem[Yurko et~al.(2019)Yurko, Ventura, and Horowitz]{yurko2019nflwar}
+Ronald Yurko, Samuel Ventura, and Maksim Horowitz.
+\newblock {nflWAR}: A reproducible method for offensive player evaluation in
+  football.
+\newblock \emph{Journal of Quantitative Analysis in Sports}, 15\penalty0
+  (3):\penalty0 163--183, 2019.
+
+\bibitem[Decroos et~al.(2019)Decroos, Bransen, Van~Haaren, and
+  Davis]{decroos2019actions}
+Tom Decroos, Lotte Bransen, Jan Van~Haaren, and Jesse Davis.
+\newblock Actions speak louder than goals: Valuing player actions in soccer.
+\newblock In \emph{Proceedings of the 25th ACM SIGKDD International Conference
+  on Knowledge Discovery and Data Mining}, pages 1851--1861, 2019.
+
+\end{thebibliography}
