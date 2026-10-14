@@ -63,7 +63,7 @@ We use the public CollegeFootballData (CFBD) API \cite{cfbd}: portal records, ro
 
 \section{Preprocessing}
 Portal entries are linked to roster IDs by exact normalized name matches at both schools; ambiguous cases are excluded. Transfer labels are observed values or zeros verified by
-reconciling game box scores with team totals; all others are masked. Same-school transitions that conflict with portal or other-school stat records are excluded, and their missing labels stay masked rather than zero, since no box-score reconciliation was done for that corpus. Histories carry value, observation, and padding masks. Imputation and scaling are fitted on training years only, with explicit missingness flags.
+reconciling game box scores with team totals; all others are masked. Same-school transitions that conflict with portal or other-school stat records are excluded, and their missing labels stay masked rather than zero, since no box-score reconciliation was done for that corpus. Histories carry value, observation, and padding masks. Imputation and scaling are fitted on training years only, with explicit missingness flags. For each fold, we pretrain the player-history encoder and position-specific output heads on eligible same-school examples, using up to three prior seasons as input and the observed next-season count/yard pair as the target; only outcomes before that fold's held-out season are used.
 
 \section{Learning Method}
 We train three networks with position-specific output heads \cite{caruana1997multitask}:
@@ -77,7 +77,7 @@ Huber loss \cite{huber1964robust},
 over transfers $i$ and targets $k$, where $s_k$ is a training-set target scale and $m_{ik}=1$ only for
 verified labels, optimized with AdamW \cite{loshchilov2019adamw} and early stopping. Our two contributions
 are \textbf{same-school pretraining}, in which the player encoder and heads learn next-season production on a fold-specific corpus before
-fine-tuning on transfers with freshly initialized destination and fusion layers \cite{erhan2010pretraining}, and
+fine-tuning on transfers with freshly initialized destination and fusion layers, and
 \textbf{sequence modeling} of player histories. A $2\times2$ comparison of a flattened-history MLP and the GRU, each trained from
 scratch and pretrained, with matched inputs and tuning budgets, isolates each effect. Baselines are persistence (last season's
 value), ridge regression, and gradient-boosted trees \cite{chen2016xgboost}, each with and without
@@ -88,14 +88,18 @@ vector with an attention encoder over the destination roster, so the model can l
 for playing time; this requires roster snapshots dated before the cutoff and omits the focal player from the roster.
 
 \section{Evaluation}
-Our primary metric is MAE per position and target, with RMSE to expose large misses; the 2025 test
-season is used once, after model selection on the validation rounds. Comparisons are paired on the
-same transfers, with bootstrap intervals resampled by athlete, and ablations of destination features,
+Our primary score is yards MAE divided by each position's transfer-training yards standard deviation,
+averaged equally across QB, RB, WR, and TE. Scales and evaluation rows are shared across models.
+We select settings by averaging this score equally over 2023/2024 validation and three fixed seeds;
+2025 is tested once after refitting through 2024, using scales from those training years. Raw yards
+MAE/RMSE and count errors are secondary metrics. We compare models using paired score differences
+and estimate intervals by repeatedly resampling athletes, keeping each athlete's records together
+and holding scales fixed. We also run ablations of destination features,
 encoder design, and pretraining. Many held-out transfers also appear earlier as same-school continuers
 (418 of 638 in 2025), so we also report an unseen-athlete experiment with their IDs purged from both
 pretraining and transfer training. We expect learning curves, error by position and history depth, and case
-studies. Success means the destination-aware model lowers MAE relative to the player-only model with an
-interval excluding zero.
+studies. We quantify gains or regressions from destination context, sequence modeling, and pretraining,
+including null results.
 
 \section*{References}
 \renewcommand{\bibsection}{}   % the "References" heading is already typeset above

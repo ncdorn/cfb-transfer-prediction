@@ -1,4 +1,4 @@
-\begin{thebibliography}{13}
+\begin{thebibliography}{12}
 \providecommand{\natexlab}[1]{#1}
 \providecommand{\url}[1]{\texttt{#1}}
 \expandafter\ifx\csname urlstyle\endcsname\relax
@@ -58,14 +58,6 @@ Ilya Loshchilov and Frank Hutter.
 \newblock Decoupled weight decay regularization.
 \newblock In \emph{International Conference on Learning Representations
   (ICLR)}, 2019.
-
-\bibitem[Erhan et~al.(2010)Erhan, Bengio, Courville, Manzagol, Vincent, and
-  Bengio]{erhan2010pretraining}
-Dumitru Erhan, Yoshua Bengio, Aaron Courville, Pierre-Antoine Manzagol, Pascal
-  Vincent, and Samy Bengio.
-\newblock Why does unsupervised pre-training help deep learning?
-\newblock \emph{Journal of Machine Learning Research}, 11:\penalty0 625--660,
-  2010.
 
 \bibitem[Chen and Guestrin(2016)]{chen2016xgboost}
 Tianqi Chen and Carlos Guestrin.

@@ -53,7 +53,24 @@ Compare models on the **same players, outcomes, cutoffs, and held-out seasons**.
 
 Compare columns within each architecture to isolate pretraining, and rows within each initialization condition to assess sequence architecture. Use comparable parameter counts and report pretraining data size, optimizer steps, and compute separately from fine-tuning. Include a destination-branch ablation and an order-permutation diagnostic for the GRU on the subset with at least two observed seasons. Flat-history baselines must retain season order and masks. Separate-position networks, school-ID embeddings, and alternative encoders are optional after these comparisons.
 
-Use rolling forward validation: train on 2021–2022 and validate on 2023 (473/362 labeled events), then train on 2021–2023 and validate on 2024 (835/510). Compare each model on the same transfers within each fold. Report both fold results and predeclare how they select model settings, such as equal-weight mean MAE across validation seasons for each target. Tune a small, fixed search space. After fixing eligibility, inputs, architecture, and training duration, refit on 2021–2024 (1,345 labeled events) and evaluate once on 2025 (638). These counts precede final linkage/position review and feature eligibility decisions. Dataset auditing has examined 2025 labels, but model selection must not use 2025 performance.
+Use rolling forward validation: train on 2021–2022 and validate on 2023 (473/362 labeled events), then train on 2021–2023 and validate on 2024 (835/510). Compare each model on the same transfers within each fold and select settings with the primary score below. Tune a small, fixed search space. After fixing eligibility, inputs, architecture, and training duration, refit on 2021–2024 (1,345 labeled events) and evaluate once on 2025 (638). These counts precede final linkage/position review and feature eligibility decisions. Dataset auditing has examined 2025 labels, but model selection must not use 2025 performance.
+
+### Primary score and model selection
+
+The primary endpoint is **position-balanced normalized yards MAE**. For held-out season `v`, define:
+
+```text
+S_v = (1/4) * sum over p in {QB, RB, WR, TE} [MAE_yards(p, v) / s(p, v)]
+S_selection = (S_2023 + S_2024) / 2
+```
+
+QB uses passing yards, RB rushing yards, and WR/TE receiving yards. `s(p, v)` is the population standard deviation (`ddof=0`) of verified yards labels for position `p` in that fold's transfer-training cohort. Fit these evaluation scales once per fold, independently of each model's feature availability and pretraining corpus, and share them across every comparison. They are distinct from the feature/target scaling used for neural training. Freeze the eligible held-out rows and label masks across models; missing input features must not silently remove evaluation rows. Fail if a position has no evaluation labels, fewer than two training labels, or a nonpositive/nonfinite scale; revise and document the evaluation contract before training rather than adding an epsilon or dropping that position.
+
+Lower scores are better. Positions and validation seasons receive equal weight, regardless of cohort size. For stochastic models, average each configuration's scores over fixed seeds `0`, `1`, and `2` before selection; report seed variation separately. Freeze configuration order before experiments and resolve exact score ties by that order, with simpler configurations listed first. Apply the same yards-only criterion to transfer-model selection and internal transfer early stopping; internal splits estimate scales from their own earlier training partition. The count-and-yard masked Huber training objective remains unchanged.
+
+For the final 2025 evaluation, compute `S_2025` with shared scales estimated from verified 2021–2024 transfer-training yards labels. Report paired score differences for destination context, sequence architecture, and pretraining; a negative `S_model - S_reference` favors the model. Estimate intervals by repeatedly resampling athletes, keeping each athlete's records together and holding evaluation scales fixed. These intervals describe sampling uncertainty, not model-selection uncertainty. Retain raw yards MAE/RMSE by position and pass-attempt, carry, and reception MAE/RMSE as secondary outcomes; counts do not enter the primary score. An aggregate gain can hide a position-specific regression, so report all component errors. A null or negative result remains a valid research outcome.
+
+### Temporal boundaries and robustness
 
 **Pretraining obeys the same temporal boundary:** for 2023 validation use same-school outcome seasons no later than 2022; for 2024 validation no later than 2023; for the final 2025 test no later than 2024. Every pretraining example uses only history before its own August 1 cutoff. Never pretrain on 2025 outcomes or the outer validation season, even for non-transfer players. Outcome-season rosters may establish same-school labels, but never supply predictor features. Deduplicate athlete/school/outcome-year examples and exclude transitions that conflict with known transfer records.
 
@@ -198,7 +215,7 @@ Reproduce with `python scripts/audit_same_school.py` using the populated cache, 
 **Why:** Separate added data, sequence structure, and destination information before the final test.
 
 - **Inputs:** All four matched-history models, the one-season baselines, and 2023/2024 forward-validation predictions.
-- **Analyses and decisions:** Select settings with a predeclared per-target validation rule. Complete paired differences, history-depth slices, pretraining overlap review, and capacity/compute comparisons. Run athlete-purged and matched complete-input sensitivities as feasible; refit all affected preprocessing and pretraining. Prioritize the required matrix over additional architectures or features.
+- **Analyses and decisions:** Select settings with the position-balanced normalized yards MAE averaged equally over 2023/2024 and fixed seeds. Complete paired differences, history-depth slices, pretraining overlap review, and capacity/compute comparisons. Run athlete-purged and matched complete-input sensitivities as feasible; refit all affected preprocessing and pretraining. Prioritize the required matrix over additional architectures or features.
 - **Outputs:** Development benchmark/ablation tables and frozen eligibility, features, architecture, seeds, preprocessing rules, and training durations.
 - **Success measure:** A reviewable experiment contract with no decisions based on 2025 model performance.
 
@@ -207,7 +224,7 @@ Reproduce with `python scripts/audit_same_school.py` using the populated cache, 
 **Why:** A useful result must hold beyond one aggregate score and communicate its limits.
 
 - **Inputs:** Frozen test predictions, model versions, cohort metadata, and feature provenance.
-- **Analyses and decisions:** Freeze choices from 2023/2024 forward validation, refit transfer models on 2021–2024 with same-school pretraining outcomes through 2024 only, and evaluate the frozen comparison suite once on 2025. Report position/target MAE and RMSE, paired model differences, grouped uncertainty, seed variation, unseen-player and complete-input sensitivities, zero-production cases, and out-of-support programs. Keep optional leave-one-year-out analysis within development years. Distinguish information gains from architecture gains and predictive association from causal effects.
+- **Analyses and decisions:** Freeze choices from 2023/2024 forward validation, refit transfer models on 2021–2024 with same-school pretraining outcomes through 2024 only, and evaluate the frozen comparison suite once on 2025. Report the primary normalized yards score, position/target MAE and RMSE, paired model differences, grouped uncertainty, seed variation, unseen-player and complete-input sensitivities, zero-production cases, and out-of-support programs. Keep optional leave-one-year-out analysis within development years. Distinguish information gains from architecture gains and predictive association from causal effects.
 - **Outputs:** Final results and uncertainty tables, case studies, limitations, reproducibility instructions, and a course report.
 - **Success measure:** Destination context, sequence modeling, and same-school pretraining each have answers supported by matched comparisons and honest uncertainty, whether results are positive or negative.
 
