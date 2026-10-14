@@ -47,28 +47,25 @@
 \section{Problem Description}
 Before 2021, college football players transferring to another university had to sit out one year before becoming eligible to play. A 2021 rule made athletes immediately eligible after their first transfer \cite{ncaa2021transfer}, and a 2024 rule extended this to every transfer \cite{ncaa2024transfer}. With that barrier gone, FBS-to-FBS transfers in our data tripled from 732 in 2021 to 2,261 in 2025. Athletes choosing among offers, and programs allocating roster spots and NIL budgets, need to know how a player will fare at a specific destination, yet few public models forecast this.
 
-The input to our algorithm is a transfer's statistics from up to three prior seasons and the destination's
-prior-season team statistics, available by an August~1 preseason cutoff. MLPs and a sequence-based two-encoder
-network predict first-season regular-season opportunity and production: QB pass attempts and yards, RB carries and rushing yards, and WR/TE receptions and receiving yards. Our main question is whether destination context improves forecasts beyond player history; we also test whether same-school pretraining and sequence modeling of player histories each help. CFBD does not record when a destination became known, so this is a retrospective preseason benchmark, and all claims are predictive, not causal.
+The input to our algorithm is a transfer's statistics from up to three prior seasons and the destination's prior-season team statistics, available by an August~1 preseason cutoff. We compare MLPs and a two-encoder sequence model to predict first-season opportunity and production: QB pass attempts and yards, RB carries and rushing yards, and WR/TE receptions and receiving yards. We test whether destination context, same-school pretraining, and sequence modeling of player history improve forecasts. The dataset, from collegefootballdata.com (CFBD), does not record when a destination became known, so this is a retrospective preseason benchmark, and all claims are predictive, not causal.
 
 
 \section{Challenges}
 The main challenge is small tabular data: about 835 labeled training events, where
-tree ensembles often beat neural networks \cite{grinsztajn2022tree}. We address it by pretraining on roughly 20 times as many labeled same-school seasons, pooling positions with position-specific heads, and using small, regularized networks tested against strong tree baselines. A second challenge is leakage: every feature, pretraining example, and fitted transformation must respect each fold's temporal boundary. A third is high outcome uncertainty: a player may transfer again, get injured, or lose production for reasons absent from our data, so we report error intervals and examine the largest misses rather than only average accuracy.
+tree ensembles often beat neural networks \cite{grinsztajn2022tree}. We address it by pretraining on roughly 20 times as many labeled same-school seasons, pooling positions with position-specific heads, and using small, regularized networks tested against strong tree baselines. Another challenge is leakage, which we address by ensuring that every feature, pretraining example, and fitted transformation must respect each fold's temporal boundary. The third challenge is high outcome uncertainty: a player may transfer again, get injured, or lose production for reasons absent from our data, so we report error intervals and examine the largest misses rather than only average accuracy.
 
 
 \section{Dataset}
-We use the public CollegeFootballData (CFBD) API \cite{cfbd}: portal records, rosters, and player and team statistics, saved as timestamped snapshots. Our audit found 2,366 FBS-to-FBS QB/RB/WR/TE transfers (2021–2025); 1,983 have a roster-ID link, a verified label, and a pre-cutoff portal date. We split by season, mimicking forecasts of an unseen year. Models are selected over two rounds, 2021–22 → 2023 and 2021–23 → 2024 (train/validation sizes 473/362 and 835/510), then refit on 2021–24 and tested once on 2025 (638). For pretraining, our audit of 2014–2024 outcome seasons (histories from 2011) found 31,398 same-school transitions: the same roster ID and name at the same FBS school in consecutive seasons. Of these, 18,533 from 9,255 athletes have observed labels. Each fold pretrains only on outcomes before its held-out season: 15,380, 16,997, and 18,533 labeled transitions for 2023, 2024, and 2025.
+We use the public CollegeFootballData (CFBD) API \cite{cfbd}: portal records, rosters, and player and team statistics, saved as timestamped snapshots. Our audit found 2,366 FBS-to-FBS QB/RB/WR/TE transfers (2021–2025); 1,983 have a roster-ID link, a verified label, and a pre-cutoff portal date. We split by season, mimicking forecasts of an unseen year. Models are selected over two rounds. Round 1 involves training on 2021–22 and then validating on 2023, and Round 2 involves training on 2021–23 and validating on 2024. Train/validation sizes 473/362 and 835/510, respectively. We then refit the chosen model on 2021–24 and test once on 2025 (638). For pretraining, our audit of 2014–2024 outcome seasons (histories from 2011) found 31,398 same-school transitions: the same roster ID and name at the same FBS school in consecutive seasons. Of these, 18,533 season records from 9,255 unique athletes have observed labels. Each fold pretrains only on outcomes before its held-out season: 15,380, 16,997, and 18,533 labeled transitioning player records for 2023, 2024, and 2025.
 
 
 \section{Preprocessing}
-Portal entries are linked to roster IDs by exact normalized name matches at both schools; ambiguous cases are excluded. Transfer labels are observed values or zeros verified by
-reconciling game box scores with team totals; all others are masked. Same-school transitions that conflict with portal or other-school stat records are excluded, and their missing labels stay masked rather than zero, since no box-score reconciliation was done for that corpus. Histories carry value, observation, and padding masks. Imputation and scaling are fitted on training years only, with explicit missingness flags. For each fold, we pretrain the player-history encoder and position-specific output heads on eligible same-school examples, using up to three prior seasons as input and the observed next-season count/yard pair as the target; only outcomes before that fold's held-out season are used.
+Portal entries are linked to roster IDs by exact normalized name matches at both schools. Transfer labels are observed values or zeros verified by reconciling game box scores with team totals. Of the same-school continuer data, we excluded records with portal or other-school stat conflicts. For the remaining same-school continuers, missing outcome stats were kept as unknown rather than treated as zero, because we did not reconcile their game box scores. Histories carry value, observation, and padding masks. Imputation and scaling are fitted on training years only, with explicit missingness flags. For each evaluation round, we pretrain an encoder on same-school examples from seasons before the held-out year. Each example uses up to three earlier seasons to predict the player’s observed stats in the next season.
 
 \section{Learning Method}
 We train three networks with position-specific output heads \cite{caruana1997multitask}:
 (1)~a player-only MLP $f(x_p)$; (2)~a destination-aware MLP $f([x_p, x_d])$; and (3)~a two-encoder
-model $g(h_p(H_p), h_d(x_d))$, where $h_p$ is a one-layer GRU \cite{cho2014gru} over up to three ordered prior seasons $H_p$
+model $g(h_p(H_p), h_d(x_d))$, where $h_p$ is a one-layer GRU \cite{cho2014gru} over up to three ordered prior seasons and $H_p$
 and $h_d$ is an MLP. Each minimizes a masked
 Huber loss \cite{huber1964robust},
 \[
@@ -79,7 +76,7 @@ verified labels, optimized with AdamW \cite{loshchilov2019adamw} and early stopp
 are \textbf{same-school pretraining}, in which the player encoder and heads learn next-season production on a fold-specific corpus before
 fine-tuning on transfers with freshly initialized destination and fusion layers, and
 \textbf{sequence modeling} of player histories. A $2\times2$ comparison of a flattened-history MLP and the GRU, each trained from
-scratch and pretrained, with matched inputs and tuning budgets, isolates each effect. Baselines are persistence (last season's
+scratch and pretrained, isolates each effect. Baselines are persistence (last season's
 value), ridge regression, and gradient-boosted trees \cite{chen2016xgboost}, each with and without
 destination features. We implement networks in PyTorch and baselines in scikit-learn and XGBoost,
 building on tabular deep learning \cite{gorishniy2021revisiting} and sports player evaluation
@@ -93,13 +90,7 @@ averaged equally across QB, RB, WR, and TE. Scales and evaluation rows are share
 We select settings by averaging this score equally over 2023/2024 validation and three fixed seeds;
 2025 is tested once after refitting through 2024, using scales from those training years. Raw yards
 MAE/RMSE and count errors are secondary metrics. We compare models using paired score differences
-and estimate intervals by repeatedly resampling athletes, keeping each athlete's records together
-and holding scales fixed. We also run ablations of destination features,
-encoder design, and pretraining. Many held-out transfers also appear earlier as same-school continuers
-(418 of 638 in 2025), so we also report an unseen-athlete experiment with their IDs purged from both
-pretraining and transfer training. We expect learning curves, error by position and history depth, and case
-studies. We quantify gains or regressions from destination context, sequence modeling, and pretraining,
-including null results.
+and estimate intervals by repeatedly resampling athletes. Additionally we will perform ablations of destination features, encoder design, and pretraining. Many held-out transfers also appear earlier as same-school continuers (418 of 638 in 2025), so we also report an unseen-athlete experiment with their IDs purged from both pretraining and transfer training. We expect learning curves, error by position and history depth, and case studies. We quantify gains or regressions from destination context, sequence modeling, and pretraining, including null results.
 
 \section*{References}
 \renewcommand{\bibsection}{}   % the "References" heading is already typeset above
