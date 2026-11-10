@@ -1,0 +1,21 @@
+{
+  "development_years": [2023, 2024],
+  "seeds": [0, 1, 2],
+  "history_length": 3,
+  "destination_context": [false, true],
+  "mlp": [
+    {"hidden_size": 32, "learning_rate": 0.001, "weight_decay": 0.01},
+    {"hidden_size": 64, "learning_rate": 0.001, "weight_decay": 0.01},
+    {"hidden_size": 64, "learning_rate": 0.0003, "weight_decay": 0.01}
+  ],
+  "gru": [
+    {"hidden_size": 24, "learning_rate": 0.001, "weight_decay": 0.01},
+    {"hidden_size": 48, "learning_rate": 0.001, "weight_decay": 0.01},
+    {"hidden_size": 48, "learning_rate": 0.0003, "weight_decay": 0.01}
+  ],
+  "early_stopping_patience": 20,
+  "bootstrap_repetitions": 1000,
+  "pilot_epochs": 5,
+  "device": "cpu",
+  "cpu_threads": 1
+}

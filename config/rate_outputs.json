@@ -1,0 +1,12 @@
+{
+  "development_years": [2023, 2024],
+  "seeds": [0, 1, 2],
+  "variants": ["totals_and_games", "rates_and_games"],
+  "settings": {"hidden_size": 48, "learning_rate": 0.001, "weight_decay": 0.1, "encoder_learning_rate_multiplier": 0.1},
+  "target_weights": [0.5, 0.5, 0.1],
+  "early_stopping_patience": 20,
+  "pilot_epochs": 5,
+  "bootstrap_repetitions": 1000,
+  "prior_run": "outputs/player_exposure/development/run.json",
+  "protocol": "Two fixed GRUs with identical prior exposure inputs and three position-specific outputs. Rates are primary; reported games are auxiliary with weight 0.1. Totals control converts its totals to rates using predicted games only. Matching full-season production/games labels, no 2025 evaluation. Equal-position normalized count/yard rate MAE selects duration. No hyperparameter search or automatic model promotion."
+}

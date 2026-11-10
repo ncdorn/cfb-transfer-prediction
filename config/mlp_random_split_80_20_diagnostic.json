@@ -1,0 +1,17 @@
+{
+  "development_years": [2023, 2024],
+  "split_seeds": [0, 1, 2],
+  "seeds": [0, 1, 2],
+  "development_fraction": 0.2,
+  "internal_validation_fraction": 0.1,
+  "reference_fold": 2024,
+  "history_length": 1,
+  "destination_context": true,
+  "epochs": 200,
+  "early_stopping_patience": 20,
+  "pilot_epochs": 5,
+  "treatments": [
+    {"name": "width_32_decay_0p1", "hidden_size": 32, "player_hidden_layers": 2, "fusion_hidden_layers": 1, "learning_rate": 0.001, "weight_decay": 0.1},
+    {"name": "width_32_decay_1p0", "hidden_size": 32, "player_hidden_layers": 2, "fusion_hidden_layers": 1, "learning_rate": 0.001, "weight_decay": 1.0}
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "version": "regular-season-participation-acceptance-v1",
+  "frozen_at": "2026-11-10",
+  "frozen_before": "official participation collection beyond five feasibility probes and before any rate-model error",
+  "horizon": {
+    "numerator": "CFBD /stats/player/season seasonType=regular, which includes conference championship games",
+    "games": "every completed official game matched to a CFBD seasonType=regular game for the school",
+    "excluded": "official games matched to CFBD seasonType=postseason games (bowls and playoffs)",
+    "date_match_days": 1,
+    "unmatched_official_or_cfbd_game": "school/season scope unresolved; all its GP labels unknown"
+  },
+  "tiers": {
+    "game_level": "regular-season GP counted from complete official box-score participation lists for every accepted game",
+    "season_minus_verified_postseason": "official season GP minus the player's appearances in every excluded game, verified from complete official participation lists for each excluded game",
+    "season_no_postseason": "official season GP when the official game list equals the accepted regular-season set"
+  },
+  "season_report_requirements": [
+    "official team games equal official team GP total where reported",
+    "every official game classified as regular or excluded",
+    "player GP is an integer between 0 and the official game count",
+    "regular-season GP is between 0 and the accepted regular-season game count",
+    "every excluded game has a parsed complete participation list"
+  ],
+  "identity": {
+    "accept": "exactly one official player at the school/season whose normalized full name equals the CFBD name, or equals it after removing generational suffixes",
+    "corroboration": "where both official and CFBD regular-season production exist for the label category, official season total minus postseason box stats must equal the CFBD total within the numerator tolerance",
+    "numerator_tolerance": {
+      "count": 1,
+      "yards": 5
+    },
+    "ambiguous": "review; GP unknown",
+    "unmatched": "GP unknown; never zero",
+    "contradicted_by_numerator": "GP unknown when the relative gap exceeds 0.15 or identity relied on surname/initial; otherwise accepted with numerator_disagreement",
+    "numerator_disagreement_acceptance": {
+      "numerator": "CFBD regular-season totals (the original targets) are always the rate numerator",
+      "max_relative": 0.15,
+      "relative_gap": "max(|official-cfbd count| / max(|cfbd count|, 1), |official-cfbd yards| / max(|cfbd yards|, 20)) over disagreeing checks",
+      "floors": {
+        "count": 1,
+        "yards": 20
+      },
+      "identity_methods": [
+        "exact_normalized_name",
+        "suffix_stripped_name"
+      ],
+      "flag": "accepted records keep numerator_disagreement for R2 sensitivity analysis"
+    }
+  },
+  "zero_gp": "accepted only from game_level evidence for a player matched to the official season roster; absence from a season participation table is unknown",
+  "validation": {
+    "unit": "school/season, reconstructed at game level from every accepted box score",
+    "strata": {
+      "era": [
+        [
+          2011,
+          2014
+        ],
+        [
+          2015,
+          2019
+        ],
+        [
+          2020,
+          2020
+        ],
+        [
+          2021,
+          2024
+        ]
+      ],
+      "postseason_team": [
+        true,
+        false
+      ]
+    },
+    "school_seasons_per_stratum": 5,
+    "selection": "sha256(school|season|seed) ascending within each stratum among collected school/seasons with an accepted horizon",
+    "seed": "r1-validation-v1",
+    "minimum_player_records": {
+      "total": 300,
+      "gp_1_to_3": 20,
+      "no_label_production": 20,
+      "gp_at_least_12": 50,
+      "postseason_team": 100
+    },
+    "top_up": "if a minimum is unmet, add school/seasons in the same hash order from the strata that supply the deficient group, and report the top-up",
+    "required_exact_agreement": 0.98,
+    "any_disagreement": "investigate; a systematic cause must be reviewed across every affected record before acceptance",
+    "cross_provider": "report agreement of official full-season GP with cached ESPN full-season GP; disagreement is reported, not auto-resolved"
+  },
+  "coverage_reporting": [
+    "season",
+    "position",
+    "cohort",
+    "role",
+    "source_tier",
+    "label_status"
+  ],
+  "coverage_threshold": "none imposed; R2 must confirm nondegenerate support in every required fold and position before model selection",
+  "revisions": [
+    {
+      "date": "2026-11-10",
+      "stage": "collector pilot, before any model error",
+      "changes": [
+        "Identity uses raw stat-file names (Sidearm nameFromStats, box checkName); Sidearm roster IDs/display names are bio links that can point to another athlete and are never used for matching.",
+        "Fallback identity: unique same-surname/first-initial official row (initial-only first names match one letter, longer first names two) accepted only when the CFBD roster jersey equals the official uniform or official regular-season production exactly equals the nonzero CFBD numerator.",
+        "Other same-surname/first-initial rows for the matched athlete are possible split stat-file names; season-tier GP is withheld and game-level evidence is required.",
+        "Games are matched by date (official local date 0-1 days before UTC start), else a unique same-opponent CFBD game within 7 days, recorded as a date discrepancy.",
+        "Box-score linkage check: every player credited with every played game must be found in each complete participation list or that box is unusable.",
+        "Absence from an official category table counts as zero production only when the table is complete; a season report is rejected when listed players miss more than 2 pass attempts, any reception, or more than 50 rushes of the team total."
+      ]
+    },
+    {
+      "date": "2026-11-10",
+      "stage": "after validation-sample game-level reconstruction, before any model error",
+      "evidence": "Season-tier vs game-level GP across every school/season with full box sets: Sidearm Nuxt 3446/3446 exact, classic Sidearm 308/322, WMT 152/171 (16 of 19 from UCF 2016, whose season GP omits its bowl). Frozen sample: 581/583.",
+      "changes": [
+        "Horizon test on every season table: some player must be credited with every played official game; otherwise the season-table tier is withheld for that school/season and only game-level labels are accepted.",
+        "Classic Sidearm season tables are not accepted; those school/seasons are labeled only from game-level participation lists (all regular-season boxes collected).",
+        "WMT season tables are not accepted: after the horizon test, every remaining frozen-sample disagreement (4/4) is a WMT season GP credit absent from all complete box participation lists; WMT school/seasons are labeled only at game level."
+      ]
+    },
+    {
+      "date": "2026-11-10",
+      "stage": "after labels-v1 coverage review, before any model error",
+      "evidence": "790 records failed the 1-count/5-yard numerator tolerance: 371 within 5%, 197 within 5-15%, 222 above 15% relative gap; 84 matched by surname/initial.",
+      "changes": [
+        "CFBD totals are kept as the numerator. A record whose official production disagrees with CFBD by at most a 15% relative gap and whose identity is a full-name match is accepted and flagged numerator_disagreement; larger gaps and surname/initial matches remain unknown."
+      ]
+    }
+  ],
+  "game_level_only_platforms": [
+    "sidearm_classic",
+    "wmt"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "development_years": [2023, 2024],
+  "seeds": [0, 1, 2],
+  "bootstrap_repetitions": 1000,
+  "early_stopping_patience": 20,
+  "pilot_epochs": 5,
+  "source_runs": [
+    "outputs/phase2/development",
+    "outputs/phase3/development",
+    "outputs/phase4/development",
+    "outputs/phase4/finetuning_diagnostic",
+    "outputs/phase4/regularization_diagnostic",
+    "outputs/phase2/regularization_width8",
+    "outputs/phase2/regularization_width16",
+    "outputs/phase2/regularization_width32"
+  ],
+  "prior_run": "outputs/phase4/regularization_diagnostic/run.json",
+  "pretraining_run": "outputs/phase4/development/run.json",
+  "human_audit": "outputs/phase5/human_audit/audit.json",
+  "selection_rule": "Equal position/year/seed normalized yards MAE; source order then configuration order breaks ties. Robustness results do not retune models.",
+  "duration_rule": "For each seed, round the mean of the two selected development-fold durations up to the next integer; apply the same rule to internal/outer pretraining refit durations.",
+  "complete_input_rule": "Both most-recent history fields and all six destination fields observed; evaluate every model on identical rows without refitting. This does not require three complete history seasons.",
+  "human_contract": {
+    "author": "John Laub",
+    "publisher": "FantraxHQ",
+    "source_families": ["CFF Quarterback Rankings and Projections", "CFF Wide Receiver Rankings and Projections"],
+    "version_rule": "Latest independently archived successful page capture strictly before August 1 00:00 UTC of the outcome year; save snapshot bytes, SHA-256, archive URL/time, author, publication date, and retrieval time. An original article date alone is insufficient.",
+    "horizon_rule": "Require an explicit 12-game projection horizon or regular-season totals excluding postseason; no inferred extrapolation or conversion from rankings/fantasy points.",
+    "matching_rule": "Unique exact normalized full name plus verified destination school, outcome year and position in the frozen eligible transfer cohort; record evidence and example_id. Reject ambiguous identities and unverified aliases; no fuzzy matching or outcome-based exclusions.",
+    "targets": {"QB": ["passing_attempts", "passing_yards"], "WR": ["receptions", "receiving_yards"]},
+    "missing_rule": "Unpublished targets remain unknown, never zero; compare human, frozen player-only GRU and persistence on the same covered rows per target.",
+    "coverage_rule": "Report covered/eligible rows by year/position/target. Require all four positions in both development years for the primary score; otherwise report only supported per-target metrics and paired athlete intervals. No minimum coverage chosen from observed errors.",
+    "scoring_rule": "Use frozen full transfer-training evaluation scales, equal year/position weighting where supported, and 1000 paired athlete bootstrap draws with fixed seed 0. Report raw MAE/RMSE per target. Never combine unlike count units.",
+    "final_test_rule": "Apply these same rules to eligible 2025 versions before scoring; unavailable versions/horizons produce a documented unavailable comparison, not a relaxed contract. No 2025 outcome may inform source, matching, coverage or model choices."
+  }
+}

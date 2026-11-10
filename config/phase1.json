@@ -1,0 +1,18 @@
+{
+  "dataset_version": "retrospective-v1",
+  "history_length": 3,
+  "transfer_outcome_years": [2021, 2022, 2023, 2024, 2025],
+  "pretraining_outcome_years": [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024],
+  "heldout_years": [2023, 2024, 2025],
+  "seeds": [0, 1, 2],
+  "compute_budget": {
+    "max_parameters_per_model": 100000,
+    "max_configurations_per_architecture": 3,
+    "batch_size": 64,
+    "max_pretraining_epochs": 100,
+    "max_transfer_epochs": 200,
+    "pilot_device_hours": 0.5,
+    "development_device_hours": 12,
+    "final_device_hours": 3
+  }
+}

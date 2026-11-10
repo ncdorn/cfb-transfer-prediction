@@ -1,0 +1,15 @@
+{
+  "development_years": [2023, 2024],
+  "seeds": [0, 1, 2],
+  "history_length": 1,
+  "destination_context": true,
+  "epochs": 200,
+  "pilot_epochs": 5,
+  "bootstrap_repetitions": 1000,
+  "revised_configuration_cap_for_target_variant": 6,
+  "treatments": [
+    {"name": "longer_training", "hidden_size": 32, "learning_rate": 0.001, "weight_decay": 0.01},
+    {"name": "no_weight_decay", "hidden_size": 32, "learning_rate": 0.001, "weight_decay": 0.0},
+    {"name": "wider_network", "hidden_size": 128, "learning_rate": 0.001, "weight_decay": 0.0}
+  ]
+}
