@@ -1,0 +1,15 @@
+{
+  "conflicts": [
+    {
+      "player_id": "4429955",
+      "player_name": "Will Howard",
+      "season": 2021,
+      "reported_games": 5,
+      "verified_games": 6,
+      "resolution": "mask_games_and_rates",
+      "evidence_url": "https://www.kstatesports.com/documents/download/2022/3/7/2022_K_State_Spring_Prospectus.pdf",
+      "evidence_publication_date": "2022-03-07",
+      "evidence": "Kansas State's 2022 spring prospectus states that Howard played in six games in 2021. The conflicting ESPN count is excluded rather than silently corrected."
+    }
+  ]
+}

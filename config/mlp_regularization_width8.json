@@ -1,0 +1,45 @@
+{
+  "development_years": [
+    2023,
+    2024
+  ],
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "history_length": 1,
+  "destination_context": true,
+  "duration_selection": "chronological_internal",
+  "early_stopping_patience": 20,
+  "epochs": 200,
+  "pilot_epochs": 5,
+  "bootstrap_repetitions": 1000,
+  "revised_configuration_cap_for_target_variant": 13,
+  "treatments": [
+    {
+      "name": "width_8_decay_0p01",
+      "hidden_size": 8,
+      "player_hidden_layers": 2,
+      "fusion_hidden_layers": 1,
+      "learning_rate": 0.001,
+      "weight_decay": 0.01
+    },
+    {
+      "name": "width_8_decay_0p1",
+      "hidden_size": 8,
+      "player_hidden_layers": 2,
+      "fusion_hidden_layers": 1,
+      "learning_rate": 0.001,
+      "weight_decay": 0.1
+    },
+    {
+      "name": "width_8_decay_1p0",
+      "hidden_size": 8,
+      "player_hidden_layers": 2,
+      "fusion_hidden_layers": 1,
+      "learning_rate": 0.001,
+      "weight_decay": 1.0
+    }
+  ]
+}

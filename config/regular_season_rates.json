@@ -1,0 +1,90 @@
+{
+  "contract_version": "regular-season-rates-v1-plan",
+  "status": "planned_not_executable",
+  "dataset_version": "regular-season-rates-v1",
+  "base_dataset_version": "retrospective-v1",
+  "prediction_cutoff": "August 1 00:00 UTC of outcome year",
+  "development_years": [2023, 2024],
+  "reserved_test_year": 2025,
+  "transfer_training_years": [2021, 2022, 2023, 2024],
+  "pretraining_outcome_years": [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024],
+  "source_seasons": {"first": 2011, "last_development": 2024},
+  "history_length": 3,
+  "seeds": [0, 1, 2],
+  "stages": [
+    "R1_audit_regular_season_participation",
+    "R2_freeze_rate_dataset_and_training_configs",
+    "R3_repeat_model_and_pretraining_comparisons",
+    "R4_robustness_and_original_forecast_comparison",
+    "R5_freeze_before_final_test"
+  ],
+  "labels": {
+    "horizon": "exact_regular_season_game_set_matching_original_totals",
+    "participation_unit": "distinct_completed_games_with_verified_player_appearance",
+    "positions": {
+      "QB": ["passing_attempts_per_game", "passing_yards_per_game"],
+      "RB": ["carries_per_game", "rushing_yards_per_game"],
+      "WR": ["receptions_per_game", "receiving_yards_per_game"],
+      "TE": ["receptions_per_game", "receiving_yards_per_game"]
+    },
+    "auxiliary_target": "regular_season_games_played",
+    "zero_games_rates": "undefined_masked",
+    "unknown_games": "masked_never_zero_filled",
+    "zero_production_positive_games": "valid_zero_rate_if_production_verified",
+    "conflicting_evidence": "unknown_until_adjudicated",
+    "box_score_stat_appearance_is_participation": false,
+    "injury_labels_inferred": false
+  },
+  "training": {
+    "rate_loss": "masked_huber_on_position_standardized_targets",
+    "target_weights": {"count_per_game": 0.5, "yards_per_game": 0.5, "games_played": 0.1},
+    "games_transform": "log1p",
+    "games_prediction": "expm1_clamped_to_zero_and_cutoff_valid_horizon_maximum",
+    "duration_selection": "rates_only",
+    "pretraining_targets": "same_regular_season_rates_and_games_as_transfer",
+    "transfer_initialization": "player_encoder_only_fresh_transfer_heads_branches_optimizer"
+  },
+  "evaluation": {
+    "primary": "equal_position_equal_target_normalized_rate_mae",
+    "targets": ["count_per_game", "yards_per_game"],
+    "cohort": "frozen_complete_rate_pairs_shared_across_models",
+    "scale": "population_std_of_complete_rate_pairs_in_transfer_training_partition",
+    "aggregation": "equal_years_mean_seed_errors",
+    "secondary": ["raw_rate_mae_rmse_by_position", "games_mae", "regular_season_total_mae_rmse"],
+    "bootstrap_groups": ["athlete", "destination"],
+    "bootstrap_repetitions": 1000
+  },
+  "comparisons": {
+    "baselines": ["persistence", "ridge", "boosted_tree"],
+    "scratch_mlp_history_lengths": [1, 3],
+    "matched_history_encoders": ["mlp", "gru"],
+    "initializations": ["scratch", "same_school_pretrained"],
+    "destination_context": [false, true],
+    "matched_totals_and_games_control": true,
+    "original_forecasts": {
+      "contract": "outputs/phase5/development/frozen_contract.json",
+      "preserve_original_artifacts": true,
+      "rate_conversion": "original_regular_season_total_divided_by_shared_predicted_regular_season_games",
+      "conversion_zero_games": "undefined_fail_comparison_until_policy_frozen",
+      "realized_games_allowed_for_forecast_conversion": false,
+      "comparison_order": "after_rate_model_and_pretraining_reevaluation",
+      "cohort": "paired_common_regular_season_labels_and_archived_predictions"
+    }
+  },
+  "gates": {
+    "source_review_and_game_classification_frozen": false,
+    "coverage_acceptance_rules_frozen_before_model_errors": false,
+    "participation_audit_passed": false,
+    "dataset_and_fold_manifests_frozen": false,
+    "executable_training_configs_frozen": false,
+    "development_comparisons_completed": false,
+    "original_forecast_comparison_completed": false,
+    "final_test_contract_frozen": false
+  },
+  "compute": {
+    "budget_contract": "config/phase1.json",
+    "prior_run": "outputs/rate_outputs/development/run.json",
+    "reset_cumulative_usage": false,
+    "expand_search_automatically": false
+  }
+}

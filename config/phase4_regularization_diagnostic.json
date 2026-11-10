@@ -1,0 +1,15 @@
+{
+  "development_years": [2023, 2024],
+  "seeds": [0, 1, 2],
+  "history_length": 3,
+  "destination_context": [false, true],
+  "encoder_learning_rate_multiplier": 0.1,
+  "transfer_weight_decay": 0.1,
+  "early_stopping_patience": 20,
+  "epochs": 200,
+  "pilot_epochs": 5,
+  "bootstrap_repetitions": 1000,
+  "revised_configuration_cap_per_variant": 9,
+  "device": "cpu",
+  "cpu_threads": 1
+}

@@ -1,0 +1,15 @@
+{
+  "development_years": [2023, 2024],
+  "seeds": [0, 1, 2],
+  "variants": ["baseline", "masked_exposure", "games", "games_and_totals", "games_and_rates"],
+  "settings": {"hidden_size": 48, "learning_rate": 0.001, "weight_decay": 0.1, "encoder_learning_rate_multiplier": 0.1},
+  "early_stopping_patience": 20,
+  "pilot_epochs": 5,
+  "bootstrap_repetitions": 1000,
+  "prior_run": "outputs/phase5/development/run.json",
+  "frozen_contract": "outputs/phase5/development/frozen_contract.json",
+  "reference_run": "outputs/phase4/regularization_diagnostic/run.json",
+  "reference_variant": "gru_scratch_decay_h3_player",
+  "reference_configuration_index": 1,
+  "protocol": "Exploratory player-exposure feature revision. Five fixed configurations, no search or automatic promotion. Same rows, frozen original targets/scales, position heads, optimizer settings and chronological duration selection. New exposure moments use transfer training only. Exposed variants share input width and initialization; masked_exposure hides all new channels as a capacity control. Same-source full-season totals control isolates the per-game representation from added postseason information. 2025 remains excluded."
+}

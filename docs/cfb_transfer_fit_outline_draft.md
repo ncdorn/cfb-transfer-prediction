@@ -2,7 +2,9 @@
 
 ## Goal
 
-Predict a transfer player's **first-season opportunity and production** at a destination using prior-season information at an August 1 preseason cutoff. The first benchmark is a retrospective preseason analysis because CFBD does not timestamp when the destination became known. Opportunity labels currently cover QB pass attempts and RB carries. WR/TE receptions measure production. Playing time remains an extension requiring another verified source. The central research question is whether destination context improves forecasts beyond player history. The two required method contributions are **pretraining on same-school player transitions, then fine-tuning on transfers**, and **sequence modeling of pre-cutoff player histories**. We will test whether each improves forecasts beyond strong tabular and neural baselines, separately and together.
+Predict a transfer player's **first-season regular-season opportunity and production per game**, with games played as an auxiliary output, using prior-season information at an August 1 preseason cutoff. The benchmark remains retrospective because CFBD does not timestamp when the destination became known. First build a reliable regular-season appearances dataset for transfers, same-school pretraining and histories. Then repeat the model and pretraining comparisons on rates, followed by comparison with the original regular-season forecasts. The central question remains whether destination context improves forecasts beyond player history. Required contributions remain **same-school pretraining followed by transfer fine-tuning** and **player-history sequence modeling**.
+
+**Plan revised November 10, 2026:** The [regular-season rate plan](regular_season_rate_plan.md) and [configuration guide](../config/README.md) govern the next work. Original Phases 1–5 remain completed totals experiments and preserved references. The full-season rate diagnostic does not satisfy the new regular-season dataset or comparison requirements. Complete revision phases R1–R5 before final testing; 2025 remains unevaluated.
 
 This is a working plan for the student and Codex's **CS230 final project**. The course deliverable requires substantive neural-network training: player-only and destination-aware MLP baselines, a compact player-history sequence encoder paired with a destination encoder, and controlled scratch-versus-pretrained comparisons. Destination-roster set/attention encoding is future work if time and reliable dated rosters permit. A defensible dataset and strong tabular baselines support those experiments. A destination-comparison tool and paper can follow later. All claims are **predictive, not causal**: a forecast for another school does not measure what would have happened had the player chosen it.
 
@@ -18,21 +20,21 @@ These are proposed empirical contributions, not established improvements or clai
 
 One example is a player transferring from an origin school to a destination for a specified outcome season. Features must have been available at a defined prediction cutoff; labels come from the player's first season at the destination.
 
-- **Initial cohort:** FBS-to-FBS QB/RB/WR/TE transfers in 2021–2025. The audit found 2,366 candidate events, 1,998 provisional same-ID roster links, and 1,983 linked, labeled events before the cutoff. These are transfer events, not unique athletes. Review linkage and position changes before freezing eligibility. Propose pooling positions with position-specific output heads to share information across the small cohorts.
+- **Initial cohort:** FBS-to-FBS QB/RB/WR/TE transfers in 2021–2025. The frozen original dataset retains 1,799 events, including 1,207 before 2025, after conservative identity/position exclusions. These are events, not unique athletes. Regular-season rate coverage is not established yet; audit it separately without silently changing eligibility. Pool positions with position-specific output heads initially.
 - **Prediction cutoff:** August 1 at 00:00 UTC of the outcome year. Exclude two linked, labeled 2025 WR events whose portal entry dates fall on or after the cutoff. Use prior-season statistics, never outcome-season rosters or game boxes as features. Destination knowledge by the cutoff remains unverified, so label the benchmark retrospective. A prospective claim requires dated destination evidence for every included event.
-- **Opportunity outcomes:** QB pass attempts and RB carries. CFBD does not yet provide verified snaps, starts, appearances, or WR/TE targets for this benchmark. Defer playing-time forecasts and injury-adjusted rates until a reliable source supports them.
-- **Production outcomes:** QB passing yards, RB rushing yards, and WR/TE receptions and receiving yards. Predict first-destination-season regular-season totals. Use observed season values or zeros verified through complete, reconciling game boxes. Keep unknown labels masked.
-- **Secondary outcomes:** Efficiency per opportunity (for example, a verified PPA measure) and participation may help explain the primary outcomes, but are not required for the first course benchmark. Efficiency is undefined without qualifying opportunities; missing statistics are not automatically zero.
-- **Modeling choice:** Predict each available opportunity measure and production directly. Use separate output heads for labels with different units and mask genuinely unavailable labels during training. Test an opportunity × efficiency decomposition only if the labels and sample size justify it; multiplying separate average forecasts does not generally recover expected production.
+- **Primary rate outcomes:** QB attempts/game and passing yards/game; RB carries/game and rushing yards/game; WR/TE receptions/game and receiving yards/game. Numerators and verified appearances must cover the same regular-season game set. The completed original benchmark predicts the corresponding season totals.
+- **Participation:** Predict regular-season games played as an auxiliary output once the source audit passes. An appearance can occur without offensive statistics. Unknown GP is masked; verified GP=0 has undefined rates; verified zero production with positive GP is a valid zero rate. Do not infer injury labels.
+- **Secondary outcomes:** GP error and regular-season total errors. Snaps, starts, WR/TE targets and efficiency per opportunity remain extensions requiring verified labels.
+- **Modeling choice:** Predict rates directly with position-specific heads and a masked auxiliary GP loss. Rates alone select models and training durations. Compare a matched totals-plus-GP control and, subsequently, archived original forecasts. Rate × predicted GP constructions are diagnostic totals; products of point forecasts do not generally recover expected season production.
 
 ## Model inputs and outputs
 
 For transfer player `p`, destination `d`, and prediction cutoff `t`:
 
 - `x_player`: a fixed-length vector of pre-cutoff player history, experience, recruiting, origin context, and missingness flags. Keep the audited one-season vector as a baseline; also build a matched-history vector containing the same fields as the sequence model.
-- `H_player`: an ordered sequence of up to three seasons ending in the year before the outcome season. Each timestep contains the position-appropriate count/yard fields, observed-value masks, prior-team context where audited, and relative season/gap information. Distinguish padding from an unobserved season and from verified zero production; never add post-cutoff data to complete a sequence.
+- `H_player`: an ordered sequence of up to three seasons ending in the year before the outcome season. Each timestep contains position-appropriate regular-season count/yard fields, audited GP and matching rates, observation masks, prior-team context where audited, and relative season/gap information. Freeze the revised schema before model comparisons. Distinguish padding from an unobserved season and from verified zero production; never add post-cutoff data to complete a sequence.
 - `x_destination`: a fixed-length vector **derived from pre-cutoff CFBD records**. Candidate entries are run/pass mix and play volume from team stats (style proxies), a prior or cutoff-valid team rating (strength proxy), counts or prior usage of returning players at the position (competition proxy), a known head-coach identity/change indicator, and missingness flags. For future roster work only, `R_destination` would be a variable-length matrix with one row per eligible roster player, supported by dated membership evidence.
-- `y`: the observed outcome vector. For the audited QB task it contains `[pass attempts, passing yards]`. RB uses `[carries, rushing yards]`, and WR/TE use `[receptions, receiving yards]`. Other positions use their own documented labels and units.
+- `y`: the revised vector is `[count/game, yards/game, regular-season GP]` with independent observation masks; count means QB attempts, RB carries, or WR/TE receptions. The historical benchmark's outputs remain regular-season count and yards totals. Revised history GP/rates must pass the same regular-season evidence audit as outcome labels.
 
 These destination entries are observed statistics or simple summaries, not CFBD fields labeled "style" or "fit." An encoder can learn a compact representation from them; it cannot recover unavailable facts. CFBD documents historical [team stats](https://api.collegefootballdata.com/api/stats), [ratings](https://api.collegefootballdata.com/api/ratings), [rosters](https://api.collegefootballdata.com/api/teams), and [head-coach records](https://api.collegefootballdata.com/api/coaches). Coordinator identity or scheme should be omitted unless a separate, reliable source is added. In particular, a roster labeled with an outcome season must not be assumed to represent the roster at an earlier transfer date.
 
@@ -40,7 +42,7 @@ The player-only MLP maps `x_player` to predicted `y`; the destination-aware MLP 
 
 Pretrain the player encoder and player-only regression heads on same-school next-season outcomes with the same history schema and target definitions. For transfer fine-tuning, initialize the player encoder from that checkpoint, initialize the destination/fusion branches and transfer heads afresh, and fine-tune end to end with a small validation-selected learning rate. Pretrain a matched-history MLP in the same way for the controlled comparison. Fit feature and target scaling on the fold's pretraining training partition and reuse it across that fold's scratch and pretrained neural comparisons; fit any transfer-only preprocessing on transfer training rows. Never fit transformations on held-out outcomes.
 
-Use the same masked Huber loss definitions, documented weights, and position-specific target heads across neural comparisons. Keep counts and yards distinct. Use small networks, weight decay, and early stopping. Choose pretraining and fine-tuning durations with internal chronological splits inside each training fold, then freeze those durations for the outer validation season and final refit. No role-classification head is justified by the current labels.
+Use the same masked Huber loss and position-specific heads across revised neural comparisons: standardized count/game and yards/game weights 0.5 each, auxiliary GP weight 0.1. Use a zero-compatible `log1p` GP target; freeze its prediction and conversion rules before training. Use small networks, weight decay and rates-only early stopping. Select pretraining and fine-tuning durations within chronological training splits, then freeze them for outer validation and final refit. No injury or role-classification head is justified by these labels.
 
 ## Research design
 
@@ -53,22 +55,23 @@ Compare models on the **same players, outcomes, cutoffs, and held-out seasons**.
 
 Compare columns within each architecture to isolate pretraining, and rows within each initialization condition to assess sequence architecture. Use comparable parameter counts and report pretraining data size, optimizer steps, and compute separately from fine-tuning. Include a destination-branch ablation and an order-permutation diagnostic for the GRU on the subset with at least two observed seasons. Flat-history baselines must retain season order and masks. Separate-position networks, school-ID embeddings, and alternative encoders are optional after these comparisons.
 
-Use rolling forward validation: train on 2021–2022 and validate on 2023 (473/362 labeled events), then train on 2021–2023 and validate on 2024 (835/510). Compare each model on the same transfers within each fold and select settings with the primary score below. Tune a small, fixed search space. After fixing eligibility, inputs, architecture, and training duration, refit on 2021–2024 (1,345 labeled events) and evaluate once on 2025 (638). These counts precede final linkage/position review and feature eligibility decisions. Dataset auditing has examined 2025 labels, but model selection must not use 2025 performance.
+Use rolling forward validation: train on 2021–2022 and validate on 2023, then train on 2021–2023 and validate on 2024. The original frozen cohort has 406/342 and 748/459 train/validation events respectively; accepted rate-pair counts must be established by R1–R2. Compare models on identical frozen rate rows and tune a small fixed search. After R5 freezes choices, refit on 2021–2024 (1,207 original events) and evaluate once on 2025 (592 original events), subject to the frozen rate masks. Prior audits examined 2025 totals labels; no model selection may use 2025 performance.
 
 ### Primary score and model selection
 
-The primary endpoint is **position-balanced normalized yards MAE**. For held-out season `v`, define:
+The revised primary endpoint is **position-balanced, equal-target normalized rate MAE**. For held-out season `v`:
 
 ```text
-S_v = (1/4) * sum over p in {QB, RB, WR, TE} [MAE_yards(p, v) / s(p, v)]
+S_v = (1/8) * sum over p in {QB, RB, WR, TE}, t in {count/game, yards/game}
+      [MAE(p, t, v) / s(p, t, v)]
 S_selection = (S_2023 + S_2024) / 2
 ```
 
-QB uses passing yards, RB rushing yards, and WR/TE receiving yards. `s(p, v)` is the population standard deviation (`ddof=0`) of verified yards labels for position `p` in that fold's transfer-training cohort. Fit these evaluation scales once per fold, independently of each model's feature availability and pretraining corpus, and share them across every comparison. They are distinct from the feature/target scaling used for neural training. Freeze the eligible held-out rows and label masks across models; missing input features must not silently remove evaluation rows. Fail if a position has no evaluation labels, fewer than two training labels, or a nonpositive/nonfinite scale; revise and document the evaluation contract before training rather than adding an epsilon or dropping that position.
+Use a frozen common cohort with complete accepted regular-season rate pairs. `s(p, t, v)` is the population standard deviation (`ddof=0`) of target `t` for position `p` in that fold's complete-rate-pair transfer-training cohort. Fit these evaluation scales once per fold independently of features and pretraining, and share them across comparisons. They differ from neural feature/target transformations. Missing inputs never silently remove held-out rows. Fail on absent positions, fewer than two training pairs or nonpositive/nonfinite scales; revise the contract before training instead of adding an epsilon or dropping a position.
 
-Lower scores are better. Positions and validation seasons receive equal weight, regardless of cohort size. For stochastic models, average each configuration's scores over fixed seeds `0`, `1`, and `2` before selection; report seed variation separately. Freeze configuration order before experiments and resolve exact score ties by that order, with simpler configurations listed first. Apply the same yards-only criterion to transfer-model selection and internal transfer early stopping; internal splits estimate scales from their own earlier training partition. The count-and-yard masked Huber training objective remains unchanged.
+Lower is better. Positions, rate targets and validation seasons receive equal weight. Average each configuration's errors over seeds `0`, `1`, `2` before selection and report seed variation. Freeze candidate order and resolve exact ties by that order, simpler candidates first. Use rates only for model choice and pretraining/fine-tuning duration selection; internal splits estimate scales from their own earlier training partitions. GP remains auxiliary and never selects the winner.
 
-For the final 2025 evaluation, compute `S_2025` with shared scales estimated from verified 2021–2024 transfer-training yards labels. Report paired score differences for destination context, sequence architecture, and pretraining; a negative `S_model - S_reference` favors the model. Estimate intervals by repeatedly resampling athletes, keeping each athlete's records together and holding evaluation scales fixed. These intervals describe sampling uncertainty, not model-selection uncertainty. Retain raw yards MAE/RMSE by position and pass-attempt, carry, and reception MAE/RMSE as secondary outcomes; counts do not enter the primary score. An aggregate gain can hide a position-specific regression, so report all component errors. A null or negative result remains a valid research outcome.
+After R5 freezes the revised contract, evaluate 2025 with scales from accepted 2021–2024 transfer-training pairs. Report paired differences for destination context, sequence modeling and pretraining with athlete-grouped uncertainty and a destination-grouped sensitivity, holding scales fixed. These intervals describe sampling uncertainty, not model-selection uncertainty. Report raw rate MAE/RMSE by position/target, GP error and diagnostic totals errors. The historical totals endpoint remains documented in [Phase 2](phase2_baselines.md); its best follow-up score of 0.6256 cannot be compared numerically with rate scores. A null or negative result remains valid.
 
 ### Temporal boundaries and robustness
 
@@ -172,9 +175,13 @@ Reproduce with `python scripts/audit_same_school.py` using the populated cache, 
 
 ## Phases
 
+Phases 1–5 below record the completed original totals benchmark. The active implementation sequence is **R1 participation audit → R2 rate dataset/config freeze → R3 model and pretraining reruns → R4 robustness and original forecast comparison → R5 revised final-test freeze**, detailed in the [regular-season rate plan](regular_season_rate_plan.md). Preserve original datasets, configurations and predictions.
+
+The [October 20 Phase 1 contract](phase1_dataset.md) supersedes the provisional cohort counts above for implementation. Its conservative v1 eligibility retains 1,799 transfers and 17,860 same-school labeled transitions, with shared flat/sequence histories, source hashes, explicit fold IDs, masks, and compute ceilings. Historical position timing and destination knowledge remain unverified; the benchmark stays retrospective.
+
 ### 1. Freeze the transfer cohort and audit the new data requirements
 
-**Status:** Transfer extraction and label reconciliation completed on 2026-10-08; same-school coverage and 2014–2024 counts audited on 2026-10-11. Cohort/alias review, transfer-specific history-depth auditing, and training-feature construction remain pending.
+**Status:** Retrospective-v1 dataset construction completed on 2026-10-20. Unresolved identity/alias and position disagreements are explicitly excluded; transfer history depth, raw features, masks, fold manifests, and compute ceilings are frozen in the [Phase 1 contract](phase1_dataset.md). Independent historical identity/position certification remains unavailable; no prospective claim is supported. CPU training throughput was subsequently measured in the Phase 2 pilot.
 
 **Why:** Establish a reliable shared dataset before committing compute to the two required contributions.
 
@@ -185,6 +192,8 @@ Reproduce with `python scripts/audit_same_school.py` using the populated cache, 
 
 ### 2. Establish conventional and neural forecasts with destination context
 
+**Status:** Completed on 2026-10-20; see [Phase 2 methods and development results](phase2_baselines.md). Persistence, ridge, boosted trees, and one/three-season MLPs use both forward-validation folds. The best selected development score is 0.6382 versus persistence's 0.7168. Destination-context gains are mixed and three-season MLP inputs did not improve the aggregate score. Checkpoints, predictions, learning curves, per-position/history-depth errors, paired intervals, and throughput measurements are saved locally. The 2025 test remains unevaluated.
+
 **Why:** Strong baselines establish whether destination information and extra history add predictive value.
 
 - **Inputs:** Audited player histories, portal position, missingness flags, and the four prior destination team fields plus derived mix/volume.
@@ -194,6 +203,8 @@ Reproduce with `python scripts/audit_same_school.py` using the populated cache, 
 
 ### 3. Train the player-history sequence model from scratch
 
+**Status:** Completed on 2026-10-20; see [Phase 3 sequence results](phase3_sequence.md). Scratch GRUs, the destination ablation, and an inference order-reversal diagnostic use both development folds and all three seeds. The best GRU scores 0.6382, improving over the matched three-season MLP but leaving the best Phase 2 baseline unchanged. Destination context does not improve the selected GRU's development average, and order-diagnostic intervals include zero. All 36 checkpoints reproduce their saved predictions; 2025 remains unevaluated.
+
 **Why:** Isolate the contribution of temporal modeling before adding pretraining.
 
 - **Inputs:** Up to three pre-cutoff seasons, season-gap/observation masks, and the same destination vector as Phase 2.
@@ -202,6 +213,10 @@ Reproduce with `python scripts/audit_same_school.py` using the populated cache, 
 - **Success measure:** A trained sequence model and an interpretable estimate of what sequence structure adds at comparable capacity.
 
 ### 4. Pretrain on same-school transitions and fine-tune on transfers
+
+**Status:** Completed on 2026-11-09; see [Phase 4 pretraining methods and results](phase4_pretraining.md). Both matched-history encoders use separate chronological pretraining and fine-tuning duration selection, fold-specific checkpoints, all three seeds, and the preserved scratch search budgets. Pretraining does not improve the best development score: player-only MLP changes from 0.6536 to 0.6523, destination-aware MLP from 0.6472 to 0.6533, player-only GRU from 0.6382 to 0.6438, and destination-aware GRU from 0.6394 to 0.6444. The 2025 test remains unevaluated.
+
+**Follow-ups:** Subsequent [slower-encoder and transfer weight-decay experiments](phase4_finetuning_diagnostic.md), run sequentially with matched scratch controls, improve the best development candidate to a scratch player-only GRU at 0.6256. The best pretrained GRU reaches 0.6305. A [label-coverage diagnostic](phase4_label_diagnostic.md) confirms absent verified-zero pairs in pretraining, but most GRU excess error occurs on other labeled outcomes. All 45 tests pass, with 288 new follow-up checkpoints verified. These exploratory results extend the targeted transfer search budget explicitly and await Phase 5 robustness checks.
 
 **Why:** Test whether additional supervised football history improves learning from the small transfer cohort.
 
@@ -214,19 +229,39 @@ Reproduce with `python scripts/audit_same_school.py` using the populated cache, 
 
 **Why:** Separate added data, sequence structure, and destination information before the final test.
 
-- **Inputs:** All four matched-history models, the one-season baselines, and 2023/2024 forward-validation predictions.
+- **Inputs:** All four matched-history models, the one-season baselines, 2023/2024 forward-validation predictions, and archived human preseason statistical projections.
 - **Analyses and decisions:** Select settings with the position-balanced normalized yards MAE averaged equally over 2023/2024 and fixed seeds. Complete paired differences, history-depth slices, pretraining overlap review, and capacity/compute comparisons. Run athlete-purged and matched complete-input sensitivities as feasible; refit all affected preprocessing and pretraining. Prioritize the required matrix over additional architectures or features.
-- **Outputs:** Development benchmark/ablation tables and frozen eligibility, features, architecture, seeds, preprocessing rules, and training durations.
+- **Human-projection benchmark:** Start with John Laub's Fantrax [2023 quarterback](https://fantraxhq.com/2023-cff-quarterback-rankings-profiles-and-projections/), [2024 quarterback](https://fantraxhq.com/2024-cff-quarterback-rankings-and-projections-qbs-13-24/), and [2023 receiver](https://fantraxhq.com/2023-cff-wide-receiver-rankings-profiles-and-projections/) projections. Verify archived versions available before August 1 at 00:00 UTC, not merely original article dates; record author, publication/version evidence, retrieval time, and snapshot hashes. Confirm regular-season/12-game horizons and target definitions, then match eligible 2023/2024 transfers. Compare human forecasts, the current GRU, and persistence on exactly the same covered players and available targets, using the frozen transfer-training evaluation scales and paired athlete uncertainty. Report coverage by year/position and per-target errors; compute the four-position primary score only when all required positions are covered. Present this as a separate covered-player benchmark alongside full-cohort results. Document timing, access, horizon, or linkage blockers without using unverified forecasts or treating missing projections as zero.
+- **Outputs:** Development benchmark/ablation tables, the human-versus-model subset comparison, and frozen eligibility, features, architecture, seeds, preprocessing rules, and training durations. Freeze human projection sources/versions, matching and exclusion rules, coverage requirements, target horizons, and scoring before Phase 6; no 2025 performance informs these choices.
 - **Success measure:** A reviewable experiment contract with no decisions based on 2025 model performance.
 
-### 6. Validate, interpret, and report
+**Implemented:** [Phase 5 robustness and selection](phase5_robustness.md) verifies the development predictions, completes athlete- and destination-grouped comparisons, reports matched complete-input/history/unseen-player slices, and retrains the eight selected three-season models with athletes purged from both corpora. The frozen development champion remains the scratch player-only GRU at 0.6256, but purging reverses the initialization ranking (scratch 0.6601; pretrained 0.6318). The human audit verifies one 2024 QB yards projection, insufficient for a general comparison or the four-position score. All 52 tests pass, with 48 new transfer and 36 pretraining checkpoints verified. Settings, seeds, preprocessing and per-seed durations are frozen in `outputs/phase5/development/frozen_contract.json`; 2025 remains unevaluated.
+
+**Subsequent feature experiment:** [Prior games played and per-game production](player_exposure.md) adds a separately versioned exposure view without changing the frozen targets or cohorts. Its five fixed GRU variants include same-width and same-source totals controls. Games plus rates score 0.6295 versus 0.6256 for the exactly reproduced original; the paired intervals include zero. No candidate is promoted. All 61 tests pass and 30 new checkpoints reproduce predictions/metrics; 2025 remains excluded.
+
+**Separate rate benchmark:** [Direct rate outputs with auxiliary games played](rate_outputs.md) score 0.6666 versus 0.7489 for a matched totals-plus-games model and 0.7714 for persistence. This uses matching full-season rate/appearance labels and rates-only duration selection; it is not numerically comparable to the original regular-season totals score. Direct rates improve both development years and all position/target errors, with both grouped paired intervals excluding zero. Reported-games MAE is about 3.2 among observed positive participation labels; no injury/no-appearance probability is established. All 65 tests pass and 12 checkpoints reproduce predictions. This exploratory result still requires robustness checks and its own frozen contract before 2025 evaluation.
+
+### Revision phases R1–R5. Regular-season rates before final testing
+
+- **R1 — Participation data:** Build and independently audit regular-season appearances for transfer outcomes, same-school outcomes and histories. Reconcile game sets, postseason, identities and conflicts. Publish coverage; keep unknowns masked.
+- **R2 — Dataset/config freeze:** Derive rates from matching regular-season numerators/denominators. Freeze evidence criteria, folds/masks/scales, rate-first objective, auxiliary GP, ordered searches and cumulative compute. Implement compatible builders/runners; the [planning config](../config/regular_season_rates.json) is not executable yet.
+- **R3 — Repeat comparisons:** Rerun persistence/ridge/trees, one/three-season MLPs, and three-season MLP/GRU × scratch/pretrained × player/destination. Train fresh same-school rate encoders with nested temporal boundaries. Include a matched regular-season totals-plus-GP control.
+- **R4 — Robustness, then original forecasts:** Complete rate-based athlete purging and grouped uncertainty. Then compare with archived original forecasts on paired regular-season labels. Use predicted regular-season GP for forecast conversion; report rate and season-total errors separately.
+- **R5 — New final-test contract:** Freeze the revised suite and original-reference hashes before any 2025 scoring. The historical Phase 5 freeze remains a reference; complete these revision phases before final testing.
+
+### 6. Validate, interpret, and report after R1–R5
 
 **Why:** A useful result must hold beyond one aggregate score and communicate its limits.
 
-- **Inputs:** Frozen test predictions, model versions, cohort metadata, and feature provenance.
-- **Analyses and decisions:** Freeze choices from 2023/2024 forward validation, refit transfer models on 2021–2024 with same-school pretraining outcomes through 2024 only, and evaluate the frozen comparison suite once on 2025. Report the primary normalized yards score, position/target MAE and RMSE, paired model differences, grouped uncertainty, seed variation, unseen-player and complete-input sensitivities, zero-production cases, and out-of-support programs. Keep optional leave-one-year-out analysis within development years. Distinguish information gains from architecture gains and predictive association from causal effects.
+- **Inputs:** R5 frozen rate contract, audited 2025 regular-season labels, model versions, cohort metadata, source hashes and preserved original forecast references. Human comparisons also require the existing source/cutoff audit.
+- **Analyses and decisions:** Freeze choices from 2023/2024 validation, refit transfers on 2021–2024 with same-school outcomes through 2024 only, and evaluate once on 2025. Report normalized rate MAE, raw rate errors, GP error, original-versus-new totals comparisons, paired support and grouped uncertainty. Distinguish information gains from architecture gains and predictive association from causal effects.
+- **Human comparison:** Retain the Phase 5 source/cutoff/horizon audit. Freeze any revised rate/total conversion protocol at R5 before applying it once to eligible 2025 projections. Compare humans, the selected rate model and original references on identical covered players and comparable targets; report coverage and uncertainty separately. Do not revise the protocol based on test errors or compare human regular-season totals directly with model rates.
 - **Outputs:** Final results and uncertainty tables, case studies, limitations, reproducibility instructions, and a course report.
 - **Success measure:** Destination context, sequence modeling, and same-school pretraining each have answers supported by matched comparisons and honest uncertainty, whether results are positive or negative.
+
+### Future work: year-agnostic data splits
+
+Try randomly assigning complete player-history sequences or input/target season pairs to training, development/validation, and test sets without grouping by outcome year. This could allocate a larger share of examples to training while retaining useful held-out sets. Preserve chronological order within each sequence and each example's prediction cutoff; group examples by athlete across splits and check overlap with pretraining to prevent leakage. Compare split sizes and results with the chronological benchmark, and report this as a separate mixed-year experiment rather than evidence of future-season forecasting. Keep the reserved 2025 test outside development experiments.
 
 ### Future work: destination-roster attention
 
@@ -238,7 +273,7 @@ After the course project, a scoring tool could project a player across eligible 
 
 ## Next milestone
 
-Close the transfer cohort and historical alias/identity review, audit transfer-specific three-season history coverage, and freeze feature/label masks and compute budgets. Same-school outcome years 2014–2024 now provide 18,533 observed target pairs before final review, with fold sizes and overlap documented above. Then establish baselines, train the scratch GRU, and pretrain/fine-tune both encoders for the required comparison matrix. Phases 2–6 remain planned; no trained-model gains have been established. Playing-time/injury models, game-level sequences, transformers, and destination-roster attention remain future work.
+**R1: build and audit the most reliable regular-season games-played dataset the evidence supports.** Cover transfer and same-school outcomes and histories, preserving unknown and conflicting records. Follow the [revised plan](regular_season_rate_plan.md) and [planning configuration](../config/regular_season_rates.json). After the data gate, repeat rate-based model/pretraining comparisons, then compare with archived original regular-season forecasts. Original Phases 2–5 remain complete; their artifacts are references, and 2025 waits for the new R5 freeze. Injury prediction, game-level sequence models and roster attention remain future work.
 
 ## Non-negotiable research safeguards
 

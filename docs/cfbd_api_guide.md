@@ -1,10 +1,10 @@
 # CFBD API guide for collaborators and coding agents
 
-Run all commands from the repository root. This guide describes the current scripts and the 2021–2025 audit, not an implemented training pipeline. Official endpoint documentation was checked on October 10, 2026. Recheck it when adding endpoints or changing the retrieval scope.
+Run all commands from the repository root. This guide describes retrieval and the 2021–2025 audit. The [Phase 1 contract](phase1_dataset.md) describes the offline dataset builder; no training pipeline is implemented yet. Official endpoint documentation was checked on October 10, 2026. Recheck it when adding endpoints or changing the retrieval scope.
 
 ## Read before retrieving
 
-Read [AGENTS.md](../AGENTS.md), the [project outline](cfb_transfer_fit_outline_draft.md), and the [audit findings](phase0_data_audit.md). Reuse `scripts/phase0_audit.py:get_records` for the list-returning endpoints below rather than introducing a second API client or a new dependency. The current scripts use Python's standard library.
+Read [AGENTS.md](../AGENTS.md), the [project outline](cfb_transfer_fit_outline_draft.md), and the [audit findings](phase0_data_audit.md). Reuse `scripts/phase0_audit.py:get_records` for the list-returning endpoints below rather than introducing a second API client or a new dependency. The audit and dataset scripts use Python's standard library; Phase 2 training dependencies are recorded in `pyproject.toml` and `uv.lock`.
 
 CFBD's [getting-started guide](https://api.collegefootballdata.com/getting-started) documents the base URL `https://api.collegefootballdata.com` and the header `Authorization: Bearer <key>`. Use the [current API reference](https://api.collegefootballdata.com/api), not guessed paths or fields. Check [data availability](https://api.collegefootballdata.com/data-availability) before choosing seasons: portal coverage starts in 2021; roster and player-season statistics start in 2004. Supported seasons can still have missing records, and historical responses can be corrected.
 
@@ -167,7 +167,7 @@ This table is project handling guidance; consult the current CFBD usage page and
 - Keep position-specific passing attempts/yards, carries/yards, and receptions/receiving yards distinct. Do not treat receptions as targets or production counts as snaps/starts.
 - Use the proposed August 1, 00:00 UTC cutoff; exclude missing or on/after-cutoff portal dates from a strict cohort. Outcome-season rosters and boxes may validate identities/labels but must not become predictor inputs.
 - Portal transfer dates do not establish when the destination became known. Keep `destination_known_by_cutoff` unverified until dated evidence is available; describe the current benchmark as retrospective.
-- Keep unknown labels masked and feature missingness explicit. Fit any imputation/scaling on training data only. Preserve the proposed 2021–2023 train, 2024 validation, and 2025 test split and review repeated athletes across years.
+- Keep unknown labels masked and feature missingness explicit. Fit any imputation/scaling on training data only. Follow the Phase 1 rolling validation folds (2023 and 2024), reserve 2025 for the final test, and review repeated athletes across both transfer training and pretraining.
 
 See the [audit findings](phase0_data_audit.md) for the evidence and remaining limitations behind these rules.
 
