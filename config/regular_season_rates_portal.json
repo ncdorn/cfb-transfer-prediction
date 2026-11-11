@@ -1,7 +1,7 @@
 {
   "contract_version": "regular-season-rates-portal-v1",
-  "status": "draft",
-  "declared": "2026-11-11, drafted after the workload-share ablation; before any portal-arm fit or output exists. Open decisions settled by the user 2026-11-11 (recommended options): departures_only decides, year-relative encoding, re-entry rows kept with an exclusion sensitivity, cross-group context deferred. Must be frozen (status, hash) before the first fit.",
+  "status": "frozen",
+  "declared": "2026-11-11, drafted after the workload-share ablation; before any portal-arm fit or output exists. Open decisions settled by the user 2026-11-11 (recommended options): departures_only decides, year-relative encoding, re-entry rows kept with an exclusion sensitivity, cross-group context deferred. Must be frozen (status, hash) before the first fit. Frozen 2026-11-11 after merging to main, rebuilding portal-movement-v2 from the main checkout and re-checking prior_run, before any portal-arm fit.",
   "question": "Does adding own-group destination portal movement to the destination vector lower the frozen per-game score S?",
   "development_config": "config/regular_season_rates_dev.json",
   "development_run": "outputs/regular_season_rates/development/run.json",
@@ -13,7 +13,7 @@
   "r4_report_sha256": "a8e12406c715fb0ef0e34d2c35c9ca307eccb57744a622e6215097d2b4dcd77d",
   "prior_run": "outputs/regular_season_rates/usage/run.json",
   "prior_run_sha256": "7e2ff9946ddaf20a4b32a3b4e95b221843a7adfe2c83759e8d53bdca55da0a7a",
-  "prior_run_note": "latest complete run in the shared development compute ledger at drafting time (cumulative 0.917 h); re-check before freeze",
+  "prior_run_note": "latest complete run in the shared development compute ledger at freeze time (cumulative 0.917 h); re-checked 2026-11-11, no later run in any checkout",
   "base_dataset": "regular-season-rates-v1 (labels-v2, same folds, partitions, cohorts and scales)",
   "portal_version": "portal-movement-v2",
   "portal_dir": "data/processed/portal_movement/v2",

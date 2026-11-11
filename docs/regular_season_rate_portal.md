@@ -1,6 +1,6 @@
 # Destination portal-movement features (pre-R5)
 
-**Status: draft contract, implemented, not frozen or run.** Drafted November 11, 2026, after the [workload-share ablation](regular_season_rate_usage.md), and before any portal-arm fit or output exists. The user settled the open design decisions the same day (see [decisions](#decisions-november-11-2026)). The rules are in [`config/regular_season_rates_portal.json`](../config/regular_season_rates_portal.json). It must be frozen (status and hash) before the first fit. The run happens from the main checkout, because the R3 verification pins script hashes by path. 2025 is not evaluated.
+**Status: frozen and run; `departures_only` is not adopted, in v1 or in the [rates-v2 rerun](#rerun-on-rates-v2-november-11-2026).** Drafted November 11, 2026, after the [workload-share ablation](regular_season_rate_usage.md), and before any portal-arm fit or output exists. The user settled the open design decisions the same day (see [decisions](#decisions-november-11-2026)). The rules are in [`config/regular_season_rates_portal.json`](../config/regular_season_rates_portal.json). It was frozen November 11 (config sha256 `05090ba32c80…`), before the first fit. The v1 run happens from the main checkout, because the R3 verification pins script hashes by path. 2025 is not evaluated.
 
 This ablation adds destination roster turnover to the destination context. It reuses the share ablation's harness, decision variants, decision rule and bootstrap, so the results are comparable.
 
@@ -115,12 +115,88 @@ The user chose the recommended options:
   - hash-check pretraining checkpoints and their links to fine-tunes.
 - **Compute:**
   - **Estimate:** before training, R3 pilot timings × four arms with a 2× margin. The run fails if this exceeds the remaining development budget.
-  - **Ledger:** `prior_run` is the share ablation's run, at a cumulative 0.917 h. Re-check it at freeze.
+  - **Ledger:** `prior_run` is the share ablation's run, at a cumulative 0.917 h. Re-checked at freeze: no later run in any checkout.
   - **Failures:** a failed run records its hours.
 
 ## Before running
 
-1. Merge this branch to main.
-2. Rebuild `portal-movement-v2` from the main checkout (`.venv/bin/python scripts/portal_movement.py`), so its manifest records the repository script path.
-3. Re-check `prior_run`, set `status` to `frozen` and record the config hash.
-4. Run `scripts/run_rates_portal.py run`, then `verify`.
+1. ~~Merge this branch to main.~~ Done (PR #4).
+2. ~~Rebuild `portal-movement-v2` from the main checkout (`.venv/bin/python scripts/portal_movement.py`), so its manifest records the repository script path.~~ Done: `example_features.jsonl` sha256 `ffe798ec949e…`, 1,799 rows, 32 re-entry rows.
+3. ~~Re-check `prior_run`, set `status` to `frozen` and record the config hash.~~ Done. The config's hash is also recorded in each run's `config_sha256`.
+4. ~~Run `scripts/run_rates_portal.py run`, then `verify`.~~ Done; see [results](#results-november-11-2026).
+
+## Results (November 11, 2026)
+
+**Run.**
+- **Inputs:** `portal-movement-v2` was rebuilt from the main checkout. `example_features.jsonl` has sha256 `ffe798ec949e…` and 1,799 rows.
+- **Compute:** 0.131 CPU hours, against an estimate of 1.028 h with the 2× margin. The cumulative ledger stands at 1.049 h.
+- **Checks:**
+  - the baseline refit reproduced R3 exactly for all 9 variants (max rate difference 0);
+  - all 24 pretraining checkpoint keys were byte-identical across the four arms;
+  - verify reloaded all 184 fits and 96 pretraining checkpoints and reproduced the report.
+
+**Outcome: not adopted.** `departures_only` raised S for both decision variants:
+
+| Variant | Baseline S | departures_only S | Difference | 2023 / 2024 | Athlete 95% | Destination 95% |
+| --- | ---: | ---: | ---: | --- | --- | --- |
+| boosted_tree_h3_destination (R4 champion) | 0.6921 | 0.6994 | +0.0073 | +0.0106 / +0.0040 | [+0.0001, +0.0156] | [−0.0001, +0.0149] |
+| gru_pretrained_h3_destination | 0.6989 | 0.7128 | +0.0140 | +0.0131 / +0.0148 | [+0.0055, +0.0225] | [+0.0057, +0.0214] |
+
+- For both variants, the difference is positive in both years. For the pretrained GRU, both intervals exclude zero on the harmful side.
+- The R4 champion stays.
+- **Sensitivities:**
+  - Excluding numerator disagreement, the differences are +0.0077 (boosted tree) and +0.0154 (GRU).
+  - The re-entry exclusion touches only 11 held-out rate pairs, all in 2023. It moves the 2023 differences to +0.0106 (from +0.0106) and +0.0148 (from +0.0131).
+  - For both decision variants, held-out rows with raw arrivals = 0 and with arrivals > 0 both worsen in both years.
+
+**Descriptive arms and variants** (reported, never adopted):
+- **Rows where S rose:** `departures_only` raised S for 7 of 9 variants, `portal` for 8 of 9 and `portal_raw` for 6 of 9.
+- **Clearly worse** (both intervals above zero):
+  - `gru_h3_destination` and `mlp_h1_destination` in every arm. The largest is `gru_h3_destination` with `departures_only`, at +0.0333;
+  - `gru_pretrained_h3_destination` with `departures_only`;
+  - `boosted_tree_h3_destination` with `portal` (+0.0171).
+- **Rows where S fell:** these are ridge h1/h3 and boosted tree h1. Every decrease is ≤ 0.0018, with intervals that include zero.
+
+Full tables are in `outputs/regular_season_rates/portal/summary.md` and `report.json` (git-ignored).
+
+## Rerun on rates-v2 (November 11, 2026)
+
+**This is a post hoc sensitivity check, not a pre-registered test.** The same contract was rerun on [rates-v2](regular_season_rate_v2_rerun.md) (labels-v3), after the v1 portal results and the rates-v2 R3/R4 results had been seen. The rules are in [`config/regular_season_rates_portal_v2.json`](../config/regular_season_rates_portal_v2.json) (sha256 `c5c41af530a5…`). It differs from v1 only in these things:
+- the contract version and `declared`;
+- the development config, run, verification and pilot, and the R4 report (all rates-v2);
+- `prior_run`, which is the v1 portal run;
+- `base_dataset`.
+
+The decision variants are unchanged. On rates-v2, though, the R4 champion is `boosted_tree_h3_player` (0.6989), and `ridge_h3_destination` (0.7025) is the best destination variant. Neither decision variant could displace the champion even if adopted, so this rerun tests the feature, not the champion. The unchanged `decision_rule.caveat` refers to the share ablation, which ran on rates-v1 only. The v2 S values are on slightly different held-out rows from v1, so they are comparable in direction only.
+
+**Run.**
+- **Where:** run and verify were executed from the `athlete-stats-scraping-d36a97` worktree at `d0f6db0`, whose scripts are byte-identical to main's. The rates-v2 R3 run was made there, and the loader pins R3 script hashes by path. Verify needs that worktree too. Reproducing rates-v2 R3, R4 and this rerun therefore requires keeping the worktree at that absolute path, or recreating it there at `d0f6db0` with `data`, `outputs` and `.venv` symlinked to the main checkout.
+  ```sh
+  cd .claude/worktrees/athlete-stats-scraping-d36a97
+  ../../../.venv/bin/python scripts/run_rates_portal.py verify \
+    --config "$PWD/../../../config/regular_season_rates_portal_v2.json" --output-dir outputs/regular_season_rates/rates_v2/portal
+  ```
+  An earlier attempt from the main checkout failed this path check before any fit or output, so it recorded no hours.
+- **Compute:** 0.117 CPU hours, against an estimate of 1.097 h with the 2× margin. `prior_run` is the v1 portal run (1.049 h), and no run came between the two. The cumulative ledger stands at 1.166 h.
+- **Checks:**
+  - the baseline refit reproduced rates-v2 R3 exactly for all 9 variants;
+  - all 24 pretraining keys were identical across arms;
+  - verify reloaded all 184 fits and 96 pretraining checkpoints and reproduced the report.
+
+**Outcome: not adopted, same as v1.**
+
+| Variant | Baseline S | departures_only S | Difference | 2023 / 2024 | Athlete 95% | Destination 95% |
+| --- | ---: | ---: | ---: | --- | --- | --- |
+| boosted_tree_h3_destination | 0.7190 | 0.7244 | +0.0055 | +0.0116 / −0.0006 | [−0.0031, +0.0131] | [−0.0019, +0.0131] |
+| gru_pretrained_h3_destination | 0.7133 | 0.7153 | +0.0020 | +0.0017 / +0.0023 | [−0.0051, +0.0100] | [−0.0053, +0.0088] |
+
+- Both differences are positive, and every interval includes zero. The harm seen in v1 is smaller here, and for the boosted tree it is confined to 2023.
+- The rates-v2 R4 champion `boosted_tree_h3_player` stays. It is player-only and was not refit.
+- **Sensitivities:** excluding numerator disagreement gives +0.0040 (boosted tree) and +0.0021 (GRU). The re-entry exclusion (11 held-out rate pairs, all in 2023) moves the 2023 differences to +0.0111 and +0.0025. The arrivals = 0 / arrivals > 0 subsets are mixed in sign, unlike v1: for example, the boosted tree's 2024 arrivals = 0 difference is −0.0041, and the GRU's 2023 arrivals > 0 difference is −0.0004.
+
+**Descriptive arms and variants:**
+- **Rows where S rose:** 7 of 9 for `departures_only`, 6 of 9 for `portal` and 6 of 9 for `portal_raw`.
+- **Clearly worse** (both intervals above zero): `mlp_h1_destination` with `departures_only` (+0.0240, the largest) and with `portal` (+0.0154), and `gru_h3_destination` with `departures_only` (+0.0159).
+- **Clearly better:** none. The largest decrease is `mlp_h3_destination` with `portal` (−0.0086). Only its destination interval excludes zero.
+
+Full tables are in `outputs/regular_season_rates/rates_v2/portal/summary.md` and `report.json` (git-ignored).
