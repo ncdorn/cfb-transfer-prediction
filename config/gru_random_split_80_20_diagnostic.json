@@ -1,0 +1,17 @@
+{
+  "development_years": [2023, 2024],
+  "split_seeds": [0, 1, 2],
+  "seeds": [0, 1, 2],
+  "development_fraction": 0.2,
+  "internal_validation_fraction": 0.1,
+  "group_by": "player_id",
+  "reference_fold": 2024,
+  "history_length": 3,
+  "epochs": 200,
+  "early_stopping_patience": 20,
+  "pilot_epochs": 5,
+  "treatments": [
+    {"name": "gru_h3_player", "destination_context": false, "hidden_size": 48, "learning_rate": 0.001, "weight_decay": 0.01},
+    {"name": "gru_h3_destination", "destination_context": true, "hidden_size": 24, "learning_rate": 0.001, "weight_decay": 0.01}
+  ]
+}

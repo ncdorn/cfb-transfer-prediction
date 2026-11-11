@@ -53,7 +53,7 @@ This is a measurable objective mismatch, not proof that changing it will help. H
 
 Add a small set of dated predictors: whether the previous primary producer departed before cutoff; remaining prior workload among verified returners; number of credible competing transfers; and explicit preseason expectations of the incoming player's role. Separate an analyst's expectation from a confirmed starter announcement. Include source and uncertainty flags.
 
-CFBD documents player usage and returning-production endpoints. The latter is described as a forward-looking preseason dataset, but a historical year in today's response does not establish its exact August 1 vintage. Audit historical snapshots before including either current-season roster-derived returning production or departure/competition features. Prior completed-season usage is a simpler initial target, with its own attribution and horizon checks. [CFBD players](https://api.collegefootballdata.com/api/players), [availability and revision notes](https://api.collegefootballdata.com/data-availability)
+CFBD documents player usage and returning-production endpoints. The latter is described as a forward-looking preseason dataset, but a historical year in today's response does not establish its exact August 1 vintage. Audit historical snapshots before including either current-season roster-derived returning production or departure/competition features. Prior completed-season usage is a simpler initial target, with its own attribution and horizon checks; see the [usage-feature draft](regular_season_rate_usage.md). [CFBD players](https://api.collegefootballdata.com/api/players), [availability and revision notes](https://api.collegefootballdata.com/data-availability)
 
 Howard is a useful cutoff test: Ohio State's official starter announcement was published **August 16, 2024**, describing the decision made Thursday. That is after our cutoff. Laub's earlier expectation could be eligible as archived analyst evidence; the later confirmed role could not. [Ohio State announcement](https://ohiostatebuckeyes.com/news/2024/8/16/football-will-howard-named-ohio-states-starting-quarterback)
 
@@ -80,6 +80,33 @@ Prediction intervals would improve communication even if the point score stays u
 If better inputs show value, a small numerical-embedding layer is a more focused architecture experiment than a much larger GRU or transformer. Published numerical-embedding experiments show improvements across tabular backbones, including MLPs; applicability to our small football cohort remains untested. Keep capacity matched and fit feature knots/scales on training rows only. [Gorishniy et al., NeurIPS 2022](https://arxiv.org/abs/2203.05556)
 
 Destination-roster attention remains lower priority because reliable cutoff-dated membership is the hard prerequisite. Restoring excluded identities with independent evidence could add more useful information than another architecture sweep.
+
+### 7. Measure playing time directly with PFF snap counts
+
+*Added November 10, 2026.* As of that date we found no per-game depth charts or snap counts for college football in CFBD or ESPN. The checks (responses not cached):
+- **CFBD:** none of the 93 paths in `https://api.collegefootballdata.com/api-docs.json` covers depth charts, snaps, starters or lineups.
+- **ESPN core API:** `…/college-football/seasons/{2018,2024,2025}/teams/333/depthcharts` returned HTTP 400, "Depth charts not supported".
+- **ESPN site API:** `…/teams/333/depthcharts` returned an empty list and ignored `season`.
+- **ESPN per-game roster:** for event 401628374 (team 333), all 133 entries had `starter: false` and `didNotPlay: false`.
+
+GP counts any appearance, and CFBD `/player/usage` credits only plays where the player handled or was targeted with the ball. Neither tells a starter from a rotational player. PFF reports charting snaps for FBS games, including offensive snaps by alignment, routes run and pass-block snaps. Its historical coverage years are unverified here.
+
+Possible uses, all from prior completed seasons only:
+- snaps per game and share of team snaps per history slot, as an exposure measure better than GP;
+- production per snap or per route run (for example, yards per route run), separating efficiency from opportunity;
+- starter/rotation indicators derived from snap share, replacing the missing depth charts;
+- OL and defensive exposure if targets ever extend beyond QB/RB/WR/TE.
+
+Outcome-season snaps are never features. They could later define a playing-time target, which would be a separate endpoint revision.
+
+Constraints before use:
+- **License.** The data are paid. Confirm the terms allow model training and, if this becomes a product, derived outputs.
+- **Coverage.** Confirm PFF's historical FBS coverage reaches the slots we need (2011 onward for same-school pretraining). Masked earlier seasons would make the pretraining inputs uneven.
+- **Identity.** Build a PFF-to-CFBD player crosswalk. Ambiguous matches stay unknown.
+- **Horizon.** Restrict to completed CFBD `seasonType=regular` games so snaps match the existing numerators.
+- **Versioning.** Snap features need a new dataset version and the same added-information ablation as the [usage-feature draft](regular_season_rate_usage.md).
+
+Run the cheaper workload-share ablation first. Pursue PFF if workload share helps, or if exposure remains the largest unexplained error.
 
 ## One cheap idea checked immediately: fixed ensembling
 

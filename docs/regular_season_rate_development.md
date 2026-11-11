@@ -49,6 +49,7 @@ S is the position/target-balanced rate MAE over frozen transfer-training scales;
 | mlp_h1_destination | c0 | 0.7624 | 0.7186 | 0.7405 | 0.7545 | 2.97 | 2.79 |
 | gru_h3_player | c0 | 0.7840 | 0.6980 | 0.7410 | 0.7541 | 2.93 | 2.81 |
 | mlp_h3_player | c1 | 0.7993 | 0.6885 | 0.7439 | 0.7575 | 3.00 | 2.85 |
+| constant_median (post hoc) | — | 0.7893 | 0.7835 | 0.7864 | 0.7913 | 2.62 | 2.73 |
 | persistence | — | 0.8561 | 0.8413 | 0.8487 | 0.8709 | 3.28 | 3.44 |
 | gru_totals_h3_player | c1 | 0.9375 | 0.7903 | 0.8639 | 0.8943 | 2.77 | 2.85 |
 | gru_totals_h3_destination | c1 | 0.9246 | 0.8105 | 0.8675 | 0.9031 | 2.78 | 2.81 |
@@ -63,6 +64,7 @@ The sensitivity ranking matches the primary ranking at the top. All point differ
 - **History length:** three seasons beat one for ridge (−0.010) and boosted trees (−0.014 to −0.022). For scratch MLPs it is mixed: player +0.018, destination −0.010.
 - **Tabular vs neural:** the boosted tree h3/destination model has the lowest S. The best neural model (GRU pretrained/destination) has the best 2024 score (0.674) but a worse 2023 score (0.724). No neural condition beats the boosted tree on S.
 - **Every rate model beats persistence**, by 0.105–0.157.
+- **Constant position median (post hoc, added November 10, 2026 with `scripts/constant_median_baseline.py`).** It gives every held-out player the position's transfer-training median rates and GP. It is not part of the frozen contract and has no intervals. It beats persistence by 0.062, and in both years. Every rate model beats it, by 0.042–0.094: the boosted-tree champion is 12.0% below it. All four totals controls are worse than it. Its GP MAE (2.62 / 2.73) is lower than every model's GP forecast in both years. The median is the best constant under MAE, while the GP heads are trained with Huber loss on log1p G, so this measures MAE only.
 
 ### Totals-plus-GP control
 
@@ -86,7 +88,7 @@ The own head is floored at 1 game here. The totals model's own GP forecast is jo
 | 2023 | 10 (3.38 / **3.19** / 3.37 for α 1/10/100) | 3.14 | 0.000 | 0.003 |
 | 2024 | 10 (3.21 / **3.14** / 3.23) | 3.06 | 0.000 | 0.002 |
 
-The neural models' auxiliary GP heads (2.68–3.00 MAE) beat the converter in both years. The tabular GP regressors are mixed: four boosted-tree variants are worse than the converter in 2024 (3.07–3.18). Every model beats persistence (3.28–3.44). GP is conditional on the label-qualified cohort (see the [R2 doc](regular_season_rate_dataset.md)) and is a secondary target.
+The neural models' auxiliary GP heads (2.68–3.00 MAE) beat the converter in both years. The tabular GP regressors are mixed: four boosted-tree variants are worse than the converter in 2024 (3.07–3.18). Every model beats persistence (3.28–3.44), but none beats the post hoc constant position median (2.62 / 2.73). GP is conditional on the label-qualified cohort (see the [R2 doc](regular_season_rate_dataset.md)) and is a secondary target.
 
 ### Raw MAE by position (seed means; count/G / yards/G)
 

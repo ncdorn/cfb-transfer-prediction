@@ -1,0 +1,18 @@
+{
+  "dataset_version": "regular-season-rates-v1",
+  "split_seeds": [0, 1, 2],
+  "seeds": [0, 1, 2],
+  "development_fraction": 0.2,
+  "internal_validation_fraction": 0.1,
+  "group_by": "player_id",
+  "pool_fold": 2024,
+  "reference_fold": 2024,
+  "history_length": 3,
+  "pilot_epochs": 5,
+  "treatments": [
+    {"variant": "gru_h3_player", "kind": "rates_scratch", "destination_context": false, "configuration_index": 0},
+    {"variant": "gru_h3_destination", "kind": "rates_scratch", "destination_context": true, "configuration_index": 1},
+    {"variant": "gru_pretrained_h3_player", "kind": "rates_pretrained", "destination_context": false, "configuration_index": 1},
+    {"variant": "gru_pretrained_h3_destination", "kind": "rates_pretrained", "destination_context": true, "configuration_index": 1}
+  ]
+}

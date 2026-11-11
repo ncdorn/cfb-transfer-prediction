@@ -42,6 +42,7 @@ Lower scores are better. These are seed-averaged scores for the selected configu
 | Model | 2023 | 2024 | Equal-year mean |
 | --- | ---: | ---: | ---: |
 | Persistence | 0.6849 | 0.7487 | 0.7168 |
+| Constant position median (post hoc) | 0.7006 | 0.6951 | 0.6978 |
 | Ridge, one season, player | 0.6352 | 0.6885 | 0.6618 |
 | Ridge, one season, destination | 0.6192 | 0.6773 | 0.6483 |
 | Ridge, three seasons, player | 0.6237 | 0.6821 | 0.6529 |
@@ -56,6 +57,8 @@ Lower scores are better. These are seed-averaged scores for the selected configu
 | MLP, three seasons, destination | 0.6355 | 0.6590 | 0.6472 |
 
 The one-season destination-aware MLP is about 11% below persistence on the development score. Its selected hidden size is 32, learning rate 0.001, and weight decay 0.01. Its selected refit epochs for seeds 0/1/2 are 35/37/38 for 2023 and 17/27/15 for 2024. Seed score standard deviations are 0.0042 and 0.0025 respectively.
+
+The constant position median gives every held-out player their position's transfer-training median. It was added post hoc on November 10, 2026 (`scripts/constant_median_baseline.py`, same scoring code and scales). It beats persistence on the equal-year mean only because persistence is much worse in 2024; persistence is better in 2023. The selected MLP is only 8.5% below the constant.
 
 Destination gains are mixed. For the one-season MLP, destination minus player-only is **-0.0014**, with a paired athlete-bootstrap 95% percentile interval **[-0.0105, 0.0080]**. For the three-season MLP it is -0.0063 [-0.0216, 0.0094]. The one-season ridge comparison is -0.0136 [-0.0236, -0.0031], while boosted-tree context gains vary by history length. Three-season versus one-season destination-aware MLP is +0.0091 [-0.0098, 0.0279]. Extra history and destination context have not established a consistent improvement across models.
 
