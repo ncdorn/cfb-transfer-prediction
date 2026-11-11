@@ -95,6 +95,6 @@ Coverage is incomplete and selective. Older seasons (2011–2015) often have no 
 
 ## Remaining limits
 
-- Fold- and position-level support for R2 is not yet checked (`fold_position_support_checked: false`).
+- Fold- and position-level support is checked in the [R2 support check](regular_season_rate_support.md): the hard rules pass, and the 5-pair 2023 internal TE scale is kept as specified.
 - About 50 box scores returned HTTP 500; affected school/seasons stay unresolved and can be retried.
 - Unregistered sources (FCS histories, a few FBS schools whose stats pages are not WMT/Sidearm-parseable, older empty archives) could be filled from NCAA or PDF cumulative reports in a later revision.

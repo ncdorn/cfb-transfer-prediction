@@ -49,6 +49,7 @@
     "targets": ["count_per_game", "yards_per_game"],
     "cohort": "frozen_complete_rate_pairs_shared_across_models",
     "scale": "population_std_of_complete_rate_pairs_in_transfer_training_partition",
+    "scale_min_training_rate_pairs": 2,
     "aggregation": "equal_years_mean_seed_errors",
     "secondary": ["raw_rate_mae_rmse_by_position", "games_mae", "regular_season_total_mae_rmse"],
     "bootstrap_groups": ["athlete", "destination"],
@@ -72,9 +73,9 @@
     }
   },
   "gates": {
-    "source_review_and_game_classification_frozen": false,
-    "coverage_acceptance_rules_frozen_before_model_errors": false,
-    "participation_audit_passed": false,
+    "source_review_and_game_classification_frozen": true,
+    "coverage_acceptance_rules_frozen_before_model_errors": true,
+    "participation_audit_passed": true,
     "dataset_and_fold_manifests_frozen": false,
     "executable_training_configs_frozen": false,
     "development_comparisons_completed": false,

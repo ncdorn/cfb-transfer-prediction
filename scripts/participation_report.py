@@ -141,8 +141,7 @@ def write_outputs(args, acceptance, summaries, labels, sampled):
             "agreement_met")},
         "gates": {"acceptance_rules_frozen_before_model_errors": True,
                   "validation_support_met": bool(validation and validation["support_met"]),
-                  "validation_agreement_met": bool(validation and validation["agreement_met"]),
-                  "fold_position_support_checked": False},
+                  "validation_agreement_met": bool(validation and validation["agreement_met"])},
     }
     (out / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps({k: report[k] for k in ("school_seasons", "player_school_seasons", "validation")}, indent=1))
