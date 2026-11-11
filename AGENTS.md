@@ -9,6 +9,7 @@
 # Working style
 - Keep answers and code concise. Preserve existing conventions and make the smallest safe, reviewable change.
 - Fail loudly when core work is broken or unimplemented. Do not add fallbacks without explicit permission.
+- after making changes, spawn a subagent to review the changes with context of why the change was made
 
 # Change control
 - Ask the user before modifying AGENTS.md.
