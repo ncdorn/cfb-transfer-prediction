@@ -1,0 +1,22 @@
+{
+  "version": "portal-movement-v1",
+  "base_dataset_version": "retrospective-v1",
+  "base_dataset_dir": "data/processed/phase1",
+  "raw_dir": "data/raw/cfbd",
+  "output_dir": "data/processed/portal_movement/v1",
+  "portal_years": [2021, 2022, 2023, 2024, 2025],
+  "cutoff_rule": "transferDate strictly before August 1 00:00 UTC of the portal (outcome) year",
+  "position_groups": {
+    "QB": ["QB", "DUAL", "PRO"],
+    "RB": ["RB", "APB"],
+    "WR": ["WR"],
+    "TE": ["TE"],
+    "OL": ["OT", "IOL", "OG", "OC"],
+    "DL": ["DL", "DT", "EDGE", "WDE", "SDE"],
+    "LB": ["LB", "ILB", "OLB"],
+    "DB": ["CB", "S"],
+    "ST": ["K", "P", "LS"],
+    "ATH": ["ATH"]
+  },
+  "example_fields": ["arrivals", "departures", "departures_destination_unknown"]
+}
