@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from portal_movement import arrival_index, example_features, group_index, moves, team_counts
+from portal_movement import arrival_index, example_features, fbs_means, group_index, moves, team_counts
 
 GROUPS = group_index(json.loads((Path(__file__).resolve().parents[1] / "config/portal_movement.json").read_text())
                      ["position_groups"])
@@ -17,9 +17,10 @@ def entry(first, origin, destination, position="WR", date="2023-01-10T00:00:00.0
             "origin": origin, "destination": destination, "transferDate": date}
 
 
-def features(records, row):
+def features(records, row, fbs=("Dest", "Elsewhere")):
     current, dropped = moves(records, 2023, GROUPS)
-    return example_features(row, arrival_index(current), team_counts(current), FIELDS), dropped
+    counts = team_counts(current)
+    return example_features(row, arrival_index(current), counts, FIELDS, fbs_means(counts, {2023: set(fbs)}, FIELDS)), dropped
 
 
 def row(first, school="Dest", position="WR"):
@@ -37,6 +38,15 @@ class PortalMovementTests(unittest.TestCase):
         self.assertEqual(result["values"], [1, 2, 1])
         self.assertFalse(result["own_entry_reentry"])
         self.assertEqual((dropped["on_or_after_cutoff"], dropped["reentry_origin_equals_destination"]), (1, 1))
+
+    def test_relative_values_subtract_the_fbs_group_mean(self):
+        # WR team arrivals: Dest 2, Elsewhere 0, Quiet 0 (no record counts 0) -> mean 2/3; departures: Elsewhere 2
+        records = [entry("Self", "Origin", "Dest"), entry("Other", "Elsewhere", "Dest"), entry("Gone", "Elsewhere", "Far"),
+                   entry("Lineman", "Elsewhere", "Dest", position="OT")]
+        result, _ = features(records, row("Self"), fbs=("Dest", "Elsewhere", "Quiet"))
+        self.assertEqual(result["values"], [1, 0, 0])
+        for got, want in zip(result["relative_values"], [1 - 2 / 3, 0 - 2 / 3, 0.0]):
+            self.assertAlmostEqual(got, want)
 
     def test_reentry_example_subtracts_nothing(self):
         result, _ = features([entry("Self", "Dest", "Dest"), entry("Other", "Elsewhere", "Dest")], row("Self"))

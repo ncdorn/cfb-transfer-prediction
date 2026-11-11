@@ -16,7 +16,8 @@ The current planned benchmark is [`regular_season_rates.json`](regular_season_ra
 | `regular_season_rates_r4.json` | R4 robustness slices, bootstrap, athlete purge, order diagnostic, original-forecast comparison, selection record | Declared before R4 outputs |
 | `rate_gru_random_split_80_20_diagnostic.json` | Athlete-grouped shuffled 80/20 split for the selected R3 rate GRUs | Exploratory diagnostic; not used for selection |
 | `regular_season_rates_usage.json` | Prior-season workload-share history features ([doc](../docs/regular_season_rate_usage.md)) | Frozen and run; not adopted |
-| `portal_movement.json` | [Portal arrivals/departures](../docs/portal_movement.md) by destination, position group and year, joined to transfer examples | Standalone feature table; not yet used by any model |
+| `portal_movement.json` | [Portal arrivals/departures](../docs/portal_movement.md) by destination, position group and year, joined to transfer examples | Feature table (v2: raw and year-relative) |
+| `regular_season_rates_portal.json` | Destination portal-movement ablation ([doc](../docs/regular_season_rate_portal.md)) | Draft; implemented, not frozen or run |
 
 Keep historical configurations and output directories intact. New dataset/run manifests must record configuration, source, input, fold and checkpoint hashes. Freeze coverage rules and source adjudication before looking at candidate errors. Unknown participation is not a zero label. A reported GP field must have an audited regular-season horizon; neither stat-bearing game counts nor full-season GP may silently replace it.
 

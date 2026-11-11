@@ -94,10 +94,21 @@ def arrival_index(all_moves):
     return index
 
 
-def example_features(row, arrivals, counts, fields):
+def fbs_means(counts, fbs, fields):
+    """(year, group) -> per-field mean team count over that year's FBS schools (a school with no record counts 0)."""
+    means = {}
+    for year, schools in fbs.items():
+        for group in {g for (y, _, g) in counts if y == year}:
+            means[(year, group)] = {f: sum(counts.get((year, s, group), Counter())[f] for s in schools) / len(schools)
+                                    for f in fields}
+    return means
+
+
+def example_features(row, arrivals, counts, fields, means):
     """Own-group movement at the destination in the outcome year, excluding the player's own arrival.
 
-    A base-cohort row whose own portal entry is a re-entry was never counted, so nothing is subtracted."""
+    A base-cohort row whose own portal entry is a re-entry was never counted, so nothing is subtracted.
+    `relative_values` subtract that year's FBS-wide mean team count for the group (all pre-cutoff entries)."""
     year, school, group = row["outcome_year"], row["school"], row["position"]
     own = arrivals.get((year, school, normalized_name(row["player_name"])), [])
     if len(own) != 1 or own[0]["group"] != group:
@@ -107,7 +118,8 @@ def example_features(row, arrivals, counts, fields):
     values = {"arrivals": current["arrivals"] - (not reentry), "departures": current["departures"],
               "departures_destination_unknown": current["departures_destination_unknown"]}
     return {"example_id": row["example_id"], "outcome_year": year, "school": school, "position_group": group,
-            "origin": own[0]["origin"], "own_entry_reentry": reentry, "values": [values[f] for f in fields], "mask": [True] * len(fields)}
+            "origin": own[0]["origin"], "own_entry_reentry": reentry, "values": [values[f] for f in fields],
+            "relative_values": [values[f] - means[(year, group)][f] for f in fields], "mask": [True] * len(fields)}
 
 
 def main():
@@ -126,8 +138,10 @@ def main():
 
     groups = group_index(config["position_groups"])
     snapshots = Snapshots(Path(config["raw_dir"]))
-    all_moves, dropped = [], {}
+    all_moves, dropped, fbs = [], {}, {}
     for year in config["portal_years"]:
+        records, _ = snapshots.load("/teams/fbs", year)
+        fbs[year] = {r["school"] for r in records}
         records, _ = snapshots.load("/player/portal", year)
         current, dropped[str(year)] = moves(records, year, groups)
         all_moves.extend(current)
@@ -137,8 +151,10 @@ def main():
         transfers = [row for row in map(json.loads, stream) if row["cohort"] == "transfer"]
     if {r["outcome_year"] for r in transfers} - set(config["portal_years"]):
         raise ValueError("Transfer outcome years outside the portal snapshots")
-    arrivals = arrival_index(all_moves)
-    features = [example_features(row, arrivals, counts, config["example_fields"]) for row in transfers]
+    if any(r["school"] not in fbs[r["outcome_year"]] for r in transfers):
+        raise ValueError("A transfer destination is not FBS in its outcome year")
+    arrivals, means = arrival_index(all_moves), fbs_means(counts, fbs, config["example_fields"])
+    features = [example_features(row, arrivals, counts, config["example_fields"], means) for row in transfers]
 
     out_dir.mkdir(parents=True, exist_ok=True)
     team_rows = [{"year": y, "school": s, "position_group": g, "arrivals": c["arrivals"],
@@ -168,8 +184,10 @@ def main():
                    "arrivals": "other portal arrivals in the player's position group at the destination",
                    "departures": "portal exits from the destination in that group, with or without a destination",
                    "departures_destination_unknown": "subset of departures with no recorded destination",
+                   "relative_values": "values minus that year's mean team count for the group over FBS schools",
                    "key": "example_id, shared by retrospective-v1 and regular-season-rates datasets"},
         "moves": sum(not m["reentry"] for m in all_moves),
+        "fbs_group_means": {f"{y}:{g}": m for (y, g), m in sorted(means.items())},
         "base_transfers_with_reentry_own_entry": sum(f["own_entry_reentry"] for f in features), "dropped": dropped, "outputs": outputs,
         "example_summary": {p: {field: {"mean": sum(v) / len(v), "max": max(v), "zeros": v.count(0)}
                                 for field, v in body.items()} for p, body in sorted(by_position.items())},

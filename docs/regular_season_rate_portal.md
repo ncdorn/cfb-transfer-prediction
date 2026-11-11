@@ -1,0 +1,126 @@
+# Destination portal-movement features (pre-R5)
+
+**Status: draft contract, implemented, not frozen or run.** Drafted November 11, 2026, after the [workload-share ablation](regular_season_rate_usage.md), and before any portal-arm fit or output exists. The user settled the open design decisions the same day (see [decisions](#decisions-november-11-2026)). The rules are in [`config/regular_season_rates_portal.json`](../config/regular_season_rates_portal.json). It must be frozen (status and hash) before the first fit. The run happens from the main checkout, because the R3 verification pins script hashes by path. 2025 is not evaluated.
+
+This ablation adds destination roster turnover to the destination context. It reuses the share ablation's harness, decision variants, decision rule and bootstrap, so the results are comparable.
+
+## Question
+
+The destination vector describes the destination's prior-season offense (pass/rush volume and yards). It says nothing about who else is joining or leaving the player's position group. Does adding own-group [portal movement](portal_movement.md) at the destination lower the frozen score S?
+
+## Arms
+
+| Arm | Appended to the 6 destination fields (each with a mask) | Role |
+| --- | --- | --- |
+| baseline | nothing. Refit through the new runner and checked against R3 for an exact match per family | reference |
+| departures_only | year-relative `departures` | **decision** |
+| portal | year-relative `arrivals` (others in the group), `departures`, `departures_destination_unknown` | descriptive, never adopted |
+| portal_raw | raw `arrivals`, `departures`, `departures_destination_unknown` | descriptive, never adopted |
+
+- **Year-relative:** the value minus that outcome year's mean team count for the position group over FBS schools. The means come from all pre-cutoff portal entries, and a school with no record counts 0. This removes most of the calendar trend; see [year drift](#year-drift).
+- **Exposure:** a departure needs only the portal-entry date, which is public before the cutoff. Arrivals and the destination-known/unknown split also depend on CFBD destination fields, which may have been recorded after August 1. `departures_only` is **less exposed, not clean**, because the snapshots were retrieved in October 2026 and withdrawn entries may have been edited or removed later ([limits](portal_movement.md#source-and-cutoff)).
+- **Zeros:** the masks are always true for transfer rows, but a raw zero means "no qualifying portal record", not a verified roster count. Same-school rows get null, masked values, as the existing destination fields do.
+
+## Data
+
+- **Base:** `regular-season-rates-v1` (labels-v2). It has the same folds, partitions, cohorts and scales as R3/R4 and the share ablation.
+- **Portal features:** `portal-movement-v2` `example_features.jsonl`, joined by `example_id` at load. There is no separate dataset directory. The loader checks:
+  - the feature file's hash;
+  - that the features and rates-v1 were built from the same retrospective-v1 source table (by hash);
+  - that every non-reserved transfer row joins exactly one feature row;
+  - that the only unmatched feature rows are reserved 2025 rows;
+  - that each feature row's position group and outcome year match its rates row;
+  - that the values are finite and fully observed;
+  - that the features were built by the current `portal_movement.py` (by hash).
+- **Re-entry rows:** 32 base transfer rows match a portal re-entry, where origin equals destination. They are kept so the cohort stays identical to R3. Only 11 are in the held-out rate-pair cohort, all in 2023. One 2024 held-out row has no complete rate pair, so it doesn't affect S. In transfer training there are 20 in the 2023 fold and 31 in the 2024 fold. The exclusion sensitivity is therefore effectively 2023-only and leaves training unchanged.
+
+### Year drift
+
+Per outcome year, over the transfer rows:
+
+| Outcome year | Rows | Mean raw arrivals | Mean raw departures | Mean relative arrivals | Mean relative departures |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2021 | 147 | 0.61 | 1.71 | −0.11 | 0.13 |
+| 2022 | 259 | 0.73 | 2.03 | −0.14 | 0.23 |
+| 2023 | 342 | 1.11 | 2.09 | 0.09 | 0.32 |
+| 2024 | 459 | 1.31 | 2.74 | −0.12 | 0.47 |
+| 2025 | 592 | 1.98 | 3.41 | −0.02 | 0.59 |
+
+Relative departures still rise a little, because transfer destinations lose more players than the average FBS school, and increasingly so. The report gives full distributions by year for every arm column.
+
+## Implementation
+
+- **Runner:** [`run_rates_portal.py`](../scripts/run_rates_portal.py) calls the unchanged R3 fit functions once per arm.
+  - `RatePreprocessor` reads the whole destination vector, so arms differ only in their rows: rates-v1 with explicitly selected portal columns appended. They never take a prefix.
+  - No frozen script is edited (`rate_models.py`, `run_rates.py` and the other hashed R3/R4 scripts), so the R3, R4, usage and GP-weighting verify checks still hold.
+  - The loader checks rates-v1's width of 6 before appending.
+- **Transforms:** destination moments are fitted on transfer training (or internal transfer training) and refit for every nested split, so held-out rows don't leak through them. Moments are pooled across positions, as for the existing fields; the position one-hot is already an input.
+- **Pretraining:**
+  - Same-school pretraining runs with context off, and only player and missing-history weights transfer to fine-tunes.
+  - Each arm retrains its encoders, and the run fails unless every arm's pretraining checkpoint equals the baseline's byte for byte. This is checked after each arm, so a mismatch fails early. Preprocessor metadata is identical with context off, so this check is meaningful.
+  - Pretraining is most of the compute. Retraining it per arm is the deliberate cost of that check.
+- **Player-only variants:** they never read the destination vector, so they are **not refit**. This departs from the share suite, which refit all 18 variants because its fields entered history.
+
+## Suite and evaluation
+
+- **Decision variants:** `boosted_tree_h3_destination` (the R4 champion) and `gru_pretrained_h3_destination`.
+- **Descriptive variants:** the other seven R3-selected destination-aware rate-output variants (ridge h1/h3, boosted tree h1, MLP h1/h3, GRU h3, pretrained MLP h3). They are reported, never adopted.
+- **Configuration and seeds:** the R3-selected configuration index, with no grid search. Durations are reselected per arm with the R3 rules. Seeds 0/1/2.
+- **Primary:** frozen S on the R3 held-out complete-rate-pair cohort with `all_accepted` scales. S is mean(S_2023, S_2024) of the seed means. For each variant and non-baseline arm, compare arm − baseline.
+- **Intervals:** 1,000 paired cluster-bootstrap draws (seed 0), grouped by athlete and by destination school, with equal year/position cells and a minimum of 95% valid draws, as in R4.
+- **Sensitivities:**
+  - excluding numerator disagreement (as in R3);
+  - excluding the re-entry rows (2023 only).
+- **Secondary (descriptive):**
+  - feature distributions by year;
+  - S on held-out rows with raw arrivals = 0 versus > 0;
+  - raw count/G and yards/G MAE by position and year;
+  - seed standard deviation.
+- **Deferred:** boosted-tree permutation importance of the new columns. `HistGradientBoostingRegressor` has no `feature_importances_`, so this would be a separate post hoc diagnostic.
+
+## Decision rule
+
+- **Adoption:** for a decision variant only, `departures_only` is adopted if all of these hold:
+  - its S is lower than baseline;
+  - both the athlete-grouped and destination-grouped 95% intervals of (departures_only − baseline) exclude zero;
+  - the difference has the same sign in 2023 and 2024.
+- **Otherwise** the baseline stays. `portal` and `portal_raw` are never adopted.
+- **Champion:** the R4 champion stays unless an adopted decision variant has the lowest S among the R4 suite, using R4 selection-record scores with totals controls excluded. Exact ties keep the R4 champion.
+- **Caveats:**
+  - this is the second added-information ablation on the same development held-out rows, after the share ablation, with two pre-named tests here;
+  - the R3 configurations were chosen for baseline inputs, which biases the comparison toward baseline;
+  - the intervals exclude seed, selection and tuning uncertainty;
+  - an adopted arm keeps its retrospective-exposure limit.
+
+## Decisions (November 11, 2026)
+
+The user chose the recommended options:
+1. **Arm roles:** `departures_only` decides, because it is the less-exposed arm. `portal` is descriptive.
+2. **Encoding:** year-relative counts, with raw counts as the descriptive `portal_raw` arm.
+3. **Re-entry rows:** kept, with an exclusion sensitivity.
+4. **Cross-group context** (for example QB arrivals for WR/TE): deferred. Destination-aware fits see only 406 (2023 fold) and 748 (2024 fold) transfer-training rows.
+
+## Verification and compute
+
+- **Tests** ([`test_rate_portal.py`](../tests/test_rate_portal.py), [`test_portal_movement.py`](../tests/test_portal_movement.py)):
+  - each arm appends exactly its columns, and same-school rows get null masked values;
+  - a missing join, an orphan non-reserved feature row or a wrong base width fails;
+  - with context off, the preprocessor matches rates-v1 exactly;
+  - pretraining checkpoints that differ across arms fail the run;
+  - the year-relative values are correct.
+- **Smoke check on real data** (no fits): all four arms build with destination widths 6/7/9/9 and identical partitions and scales, and all 1,207 non-reserved transfers join.
+- **After the run (`verify`):**
+  - reload every checkpoint and check its arm, destination width and duration;
+  - reproduce predictions, scores and the report;
+  - hash-check pretraining checkpoints and their links to fine-tunes.
+- **Compute:**
+  - **Estimate:** before training, R3 pilot timings × four arms with a 2× margin. The run fails if this exceeds the remaining development budget.
+  - **Ledger:** `prior_run` is the share ablation's run, at a cumulative 0.917 h. Re-check it at freeze.
+  - **Failures:** a failed run records its hours.
+
+## Before running
+
+1. Merge this branch to main.
+2. Rebuild `portal-movement-v2` from the main checkout (`.venv/bin/python scripts/portal_movement.py`), so its manifest records the repository script path.
+3. Re-check `prior_run`, set `status` to `frozen` and record the config hash.
+4. Run `scripts/run_rates_portal.py run`, then `verify`.
