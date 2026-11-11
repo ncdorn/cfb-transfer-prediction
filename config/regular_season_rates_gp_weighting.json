@@ -1,0 +1,76 @@
+{
+  "contract_version": "regular-season-rates-gp-weighting-v1",
+  "status": "frozen",
+  "declared": "2026-11-10, drafted after R4, the post hoc GP-stratified diagnostic and the per-game endpoint decision; before any GP-weighted fit or output exists. Must be frozen (status, hash) before the first fit. Frozen 2026-11-10 after a pre-run code review and dry checks that read no weighted result.",
+  "question": "Does down-weighting noisy low-GP rate labels in training lower the frozen per-game score S?",
+  "development_config": "config/regular_season_rates_dev.json",
+  "development_run": "outputs/regular_season_rates/development/run.json",
+  "development_run_sha256": "fec170e54d2ddc1c4bbb0da39cefd507259f399f52943fa7930e864f496c6bc2",
+  "development_predictions_sha256": "a9484c78ec582f0e4d1fe47909a2b3847f8e0e7a5559042e296f90d76771842e",
+  "development_verification": "outputs/regular_season_rates/development/verification.json",
+  "development_pilot": "outputs/regular_season_rates/pilot_r3/pilot.json",
+  "r4_report": "outputs/regular_season_rates/r4/report.json",
+  "r4_report_sha256": "a8e12406c715fb0ef0e34d2c35c9ca307eccb57744a622e6215097d2b4dcd77d",
+  "prior_run": "outputs/regular_season_rates/random_split_80_20_diagnostic/run.json",
+  "dataset": "regular-season-rates-v1 unchanged (labels-v2, same folds, partitions, cohorts and scales)",
+  "development_years": [
+    2023,
+    2024
+  ],
+  "test_2025_evaluated": false,
+  "treatment": {
+    "weightings": {
+      "uniform": "w = 1, refit end to end through the weighted code path",
+      "sqrt_gp": "w = sqrt(G)",
+      "gp": "w = G"
+    },
+    "G": "the training row's own accepted outcome GP label (G >= 1 on every rate pair); held-out GP is never read",
+    "partitions": "computed separately in every training partition: internal and outer same-school pretraining corpora, the pretraining duration-train split, internal transfer train and outer transfer train",
+    "normalization": "in each partition, divide by the mean of w over that position's rows with a complete rate pair, so each position has mean weight exactly 1; fail if a position has no rate pairs",
+    "applies_to": "count/G and yards/G loss terms only; the log1p GP target keeps w = 1",
+    "neural_loss": "masked Huber (delta 1.0, target weights 0.5/0.5/0.1); each rate term becomes mean(w x huber) over observed rows in the batch, using the partition-level weights, so neural and tabular use the same weights",
+    "tabular_loss": "sample_weight = w for the count/G and yards/G regressors (ridge, boosted tree); GP regressor unweighted",
+    "pretraining": "pretrained variants use the same weighting in same-school pretraining and in transfer fine-tuning; encoders are retrained per weighting",
+    "unchanged": "features, transforms, target moments, evaluation scales, seeds, patience, budgets"
+  },
+  "suite": {
+    "decision_variants": [
+      "boosted_tree_h3_destination",
+      "gru_pretrained_h3_destination"
+    ],
+    "descriptive_variants": "every other R3-selected rate-output variant except persistence and the four totals controls; reported, never adopted",
+    "configuration": "the R3-selected configuration index; no grid search",
+    "durations": "reselected per weighting with the R3 rules: transfer early stopping and pretraining duration use the unweighted R3 rate score on their own validation season with that split's own scales; boosted-tree iterations by the internal-validation rate score",
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "out_of_scope": "R4 athlete purge, order diagnostic and original-forecast comparison"
+  },
+  "evaluation": {
+    "primary": "frozen S (equal-position, equal-target normalized rate MAE, every rate pair weighted equally) on the R3 held-out complete-rate-pair cohort and all_accepted scales; S = mean(S_2023, S_2024) of seed means",
+    "reference": "the uniform refit; report whether it reproduces R3 predictions exactly per family, and if not, its difference from R3",
+    "comparison": "per variant: sqrt_gp - uniform and gp - uniform",
+    "intervals": "1,000 paired cluster-bootstrap draws (seed 0), athlete and destination groupings, equal year/position cells, minimum 95% valid draws, as R4",
+    "sensitivity": [
+      "excluding_numerator_disagreement, as R3",
+      "evaluation on realized GP >= 4 and >= 7 rate pairs, slice S only when every position is present; realized GP stratifies evaluation only"
+    ],
+    "secondary": "raw count/G and yards/G MAE/RMSE by position and year; seed std"
+  },
+  "decision_rule": {
+    "adopt": "for a decision variant only: a weighting is adopted if its S is lower than uniform, both athlete- and destination-grouped 95% intervals of (weighted - uniform) exclude zero, and the difference has the same sign in 2023 and 2024; if both weightings qualify, the lower S",
+    "otherwise": "uniform stays",
+    "champion": "the R4 champion stays unless an adopted decision variant has the lowest S among the R4 suite (R4 selection-record scores, totals controls excluded) with adopted replacements; exact ties keep the R4 champion; reported alongside the R4 champion",
+    "caveat": "four pre-named tests on the development folds; intervals exclude seed, selection and tuning uncertainty. R3 configurations were chosen for uniform training on these held-out rows, which biases the comparison toward uniform"
+  },
+  "verification": "tests: the weighted loss with w = 1 equals the R3 loss exactly, and normalized weights have mean exactly 1 per position in each partition; then reload every new transfer checkpoint, check its weighting and duration against the run log, and reproduce predictions, scores and the report; pretraining checkpoints are hash-checked and linked to their fine-tunes",
+  "compute": {
+    "budget_contract": "config/phase1.json",
+    "estimate": "before training: neural step ceilings x the R3 pilot seconds per step, plus ridge and boosted-tree fits x the R3 pilot tabular seconds per fit, over all three weightings, with a 2x margin; fail if it exceeds the remaining development budget read from prior_run",
+    "failure_accounting": "a failed run records status failed with its hours; a retry must chain it"
+  },
+  "prior_run_sha256": "025b64acca9c175507016c7b980732c2d2ee247bca92310e7c9cd25f7bc84065",
+  "prior_run_note": "latest complete run in the development compute ledger at freeze time (cumulative 0.522 h)"
+}
