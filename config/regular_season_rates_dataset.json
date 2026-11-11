@@ -1,0 +1,20 @@
+{
+  "dataset_version": "regular-season-rates-v1",
+  "base_dataset_version": "retrospective-v1",
+  "base_dataset_dir": "data/processed/phase1",
+  "participation_version": "regular-season-participation-v2",
+  "participation_dir": "data/processed/regular_season_participation/labels-v2",
+  "output_dir": "data/processed/regular_season_rates/rates-v1",
+  "reserved_outcome_years": [2025],
+  "development_folds": ["2023", "2024"],
+  "final_fold": "2025",
+  "games_max": 14,
+  "games_max_rule": "NCAA 12-game regular-season cap + Hawaii exemption + conference championship; fixed before every cutoff, never the realized outcome",
+  "history_slot_fields": ["count", "yards", "games_played", "count_per_game", "yards_per_game"],
+  "outcome_targets": ["count_per_game", "yards_per_game", "games_played"],
+  "scale_min_training_rate_pairs": 2,
+  "variants": {
+    "all_accepted": "every accepted regular-season GP label (primary)",
+    "excluding_numerator_disagreement": "accepted labels not flagged numerator_disagreement (sensitivity)"
+  }
+}

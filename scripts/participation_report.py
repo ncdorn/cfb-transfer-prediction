@@ -8,7 +8,7 @@ from pathlib import Path
 
 from participation_labels import ACCEPTANCE, SOURCES, digest, write_jsonl
 
-VERSION = "regular-season-participation-v1"
+VERSION = "regular-season-participation-v2"
 
 
 def count_by(rows, *keys):

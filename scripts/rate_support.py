@@ -115,8 +115,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset-dir", type=Path, default=Path("data/processed/phase1"))
     parser.add_argument("--labels", type=Path,
-                        default=Path("data/processed/regular_season_participation/labels-v1/labels.jsonl"))
-    parser.add_argument("--output", type=Path, default=Path("outputs/regular_season_rates/support_v1.json"))
+                        default=Path("data/processed/regular_season_participation/labels-v2/labels.jsonl"))
+    parser.add_argument("--output", type=Path, default=Path("outputs/regular_season_rates/support_v2.json"))
     parser.add_argument("--folds", nargs="+", default=["2023", "2024", "2025"])
     args = parser.parse_args()
 

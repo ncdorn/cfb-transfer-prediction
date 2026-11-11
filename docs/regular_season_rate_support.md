@@ -7,7 +7,7 @@ Run November 10, 2026. This is the first R2 step of the [rate plan](regular_seas
 .venv/bin/python -m unittest discover -s tests -p test_rate_support.py -v
 ```
 
-`scripts/rate_support.py` joins the frozen `retrospective-v1` folds to `labels-v1` outcome labels and writes `outputs/regular_season_rates/support_v1.json` (ignored). It exits nonzero if any rule fails. A **rate pair** is an outcome with accepted regular-season GP > 0 and observed count/yards. Verified GP = 0 counts as a GP label but not a rate pair. The reserved 2025 held-out set is unlabeled until R5 and is not checked; the 2025 fold's other (final-refit) partitions are.
+`scripts/rate_support.py` joins the frozen `retrospective-v1` folds to `labels-v2` outcome labels and writes `outputs/regular_season_rates/support_v2.json` (ignored). It was first run on `labels-v1`; the v2 revision changes no transfer cell below and lowers pretraining cells by at most 10 pairs. It exits nonzero if any rule fails. A **rate pair** is an outcome with accepted regular-season GP > 0 and observed count/yards. Verified GP = 0 counts as a GP label but not a rate pair. The reserved 2025 held-out set is unlabeled until R5 and is not checked; the 2025 fold's other (final-refit) partitions are.
 
 ## Rules and result
 
@@ -30,7 +30,7 @@ The plan's hard rules apply to every partition the 2023, 2024 and 2025 folds use
 | 2024 | **held-out** | 66/108 | 66/88 | 144/186 | 58/77 |
 | 2025 | transfer train (final refit) | 180/277 | 172/241 | 382/516 | 121/173 |
 
-The 2024 internal partitions equal the 2023 transfer train/held-out sets, and the 2025 internal partitions equal the 2024 ones. Pretraining is ample: the smallest position cell is QB with 1,206 rate pairs in 2023 internal pretraining (1,041 in the nested duration-training split). Duration-validation cells have at least 148. Excluding flagged records changes no transfer cell's minimum and lowers pretraining minimums by about 5%.
+The 2024 internal partitions equal the 2023 transfer train/held-out sets, and the 2025 internal partitions equal the 2024 ones. Pretraining is ample: the smallest position cell is QB with 1,204 rate pairs in 2023 internal pretraining (1,040 in the nested duration-training split). Duration-validation cells have at least 148. Excluding flagged records changes no transfer cell's minimum and lowers pretraining minimums by about 5%.
 
 ## Evaluation scales (count/G, yards/G)
 
