@@ -1,6 +1,6 @@
 # GRU fine-tuning search (pre-R5)
 
-**Status: frozen November 11, 2026, before the first fit (config sha256 `1f04209887bc…`); run pending.** One round of fine-tuning hyperparameter search for the four rate-output GRU matrix variants on [rates-v2](regular_season_rate_v2_rerun.md). The rules are in [`config/regular_season_rates_gru_tuning.json`](../config/regular_season_rates_gru_tuning.json). 2025 is not evaluated.
+**Status: frozen November 11, 2026, before the first fit (config sha256 `1f04209887bc…`), and run the same day; both pretrained GRUs adopt a tuned configuration, and the declared champion becomes `gru_pretrained_h3_player`, a near-tie with the boosted tree.** See [results](#results-november-11-2026). One round of fine-tuning hyperparameter search for the four rate-output GRU matrix variants on [rates-v2](regular_season_rate_v2_rerun.md). The rules are in [`config/regular_season_rates_gru_tuning.json`](../config/regular_season_rates_gru_tuning.json). 2025 is not evaluated.
 
 This is exploratory tuning on the development folds, drafted after the rates-v2 R3/R4, [usage](regular_season_rate_usage.md) and [portal](regular_season_rate_portal.md) results were seen. It is not a pre-registered test. The user chose the dataset (rates-v2), the grid and a GRU-only expansion on November 11.
 
@@ -58,4 +58,42 @@ cd .claude/worktrees/athlete-stats-scraping-d36a97
 .venv/bin/python scripts/run_rates_gru_tuning.py verify
 ```
 
-**Compute:** the 2× estimate is 0.405 CPU hours; the ledger stood at 1.166 h of 12 before this run (`prior_run`: the rates-v2 portal rerun).
+**Compute:** 0.036 CPU hours, against a 2× estimate of 0.405. `prior_run` is the rates-v2 portal rerun (1.166 h), and no run came between them. The cumulative ledger stands at **1.202 of 12 hours**; this run's `outputs/regular_season_rates/rates_v2/gru_tuning/run.json` is the ledger tip.
+
+**Checks:** all 72 R3-index refits (c0–c2) reproduced the rates-v2 R3 predictions exactly. Verify reloaded all 288 checkpoints, reproduced predictions, scores and the report, and linked every pretrained fine-tune to its base R3 encoder. All 165 repository tests pass.
+
+## Results (November 11, 2026)
+
+S on the frozen rates-v2 held-out cohort; lower is better. Intervals are tuned minus R3, from 1,000 paired cluster-bootstrap draws.
+
+| Variant | R3 | Tuned | Difference | 2023 / 2024 | Athlete 95% | Destination 95% | Adopted |
+| --- | --- | --- | ---: | --- | --- | --- | --- |
+| gru_h3_player | c1 0.7194 | c1 0.7194 | 0 | – | – | – | no |
+| gru_h3_destination | c1 0.7230 | c1 0.7230 | 0 | – | – | – | no |
+| gru_pretrained_h3_player | c0 0.7106 | c8 **0.6978** | −0.0128 | −0.0166 / −0.0089 | [−0.0208, −0.0047] | [−0.0191, −0.0063] | **yes** |
+| gru_pretrained_h3_destination | c1 0.7133 | c7 **0.7009** | −0.0124 | −0.0200 / −0.0047 | [−0.0203, −0.0044] | [−0.0202, −0.0044] | **yes** |
+
+- **Adopted:**
+  - `gru_pretrained_h3_player` adopts c8: width 48, learning rate 3e-4, encoder multiplier 0.1, weight decay 0.1.
+  - `gru_pretrained_h3_destination` adopts c7: width 48, learning rate 1e-3, encoder multiplier 0.1, weight decay 0.1.
+  - Both meet every condition of the rule. Excluding numerator disagreement gives −0.0117 and −0.0126.
+- **The encoder learning-rate multiplier helps mainly pretrained models.**
+  - **Pretrained, width 48:** S falls by 0.009–0.013. Adding weight decay 0.1 there changes it by only 0.0002–0.0005.
+  - **Pretrained, width 24:** the gains are smaller, 0.003–0.008.
+  - **Scratch, width 48:** at learning rate 1e-3 the multiplier raises S by 0.019–0.024; at 3e-4 it moves S by 0.0004 or less.
+  - **Scratch, width 24:** the player-only GRU improves by 0.006. No scratch multiplier candidate beats its variant's R3 selection.
+  - **Reading:** this fits the multiplier's purpose. A slower update keeps a pretrained encoder near its starting point, while a scratch encoder that learns slowly just trains less. On the totals benchmark, the multiplier helped the width-48 scratch GRU; on rates it does not.
+- **Dropout does not help consistently.** Its candidates change S by −0.012 to +0.009, with 8 of 12 within ±0.003. The largest gain, −0.012 for scratch player-only at width 24, comes entirely from 2023 (2024: +0.002). No dropout candidate is a selection.
+- **Scratch GRUs keep their R3 configurations.** One-epoch durations remain. In each scratch variant, the R3 selection has 1 of 6 fits at one epoch, and the c4 and c7 multiplier candidates have 3 of 6. No pretrained candidate selected one epoch.
+- **Pretraining comparison.** At the same candidate index, pretrained minus scratch ranges from −0.005 to −0.046 (all 24 pairs negative). The large gaps at multiplier indices partly reflect the multiplier hurting scratch models, so the matched comparison of record remains R4's.
+
+**Champion.** Under the declared rule, the champion changes from `boosted_tree_h3_player` (0.6989) to **`gru_pretrained_h3_player` (0.6978)**. Read this as a tie, not a GRU win:
+- the margin is 0.0011 S, and no paired GRU-minus-tree interval was declared or computed (the intervals above are tuned minus R3, with half-widths of 0.006–0.008);
+- the years split: the GRU loses 2023 (0.7179 versus 0.7042, +0.0137) and wins 2024 (0.6776 versus 0.6936, −0.0160);
+- the GRU's S is the best of 12 candidates chosen on these rows, while the tree's is the best of 3.
+
+What this run does show is that the best pretrained GRU now matches the boosted tree on development S. Before, it trailed by 0.012.
+
+**For R5.** The final-test contract must name its primary model before any 2025 scoring. By default the primary is this rule's champion, the tuned `gru_pretrained_h3_player`, with `boosted_tree_h3_player` as a pre-declared secondary. Any other choice must be stated, with its reason, before scoring. The candidate counts are: ridge, boosted tree and MLP 3 each; GRU 3 in R3 and 12 here.
+
+Full tables are in `outputs/regular_season_rates/rates_v2/gru_tuning/summary.md` and `report.json` (git-ignored).
