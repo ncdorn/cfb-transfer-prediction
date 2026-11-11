@@ -1,0 +1,64 @@
+{
+  "contract_version": "regular-season-rates-portal-v1",
+  "status": "draft",
+  "declared": "2026-11-11, drafted after the workload-share ablation; before any portal-arm fit or output exists. Open decisions settled by the user 2026-11-11 (recommended options): departures_only decides, year-relative encoding, re-entry rows kept with an exclusion sensitivity, cross-group context deferred. Must be frozen (status, hash) before the first fit.",
+  "question": "Does adding own-group destination portal movement to the destination vector lower the frozen per-game score S?",
+  "development_config": "config/regular_season_rates_dev.json",
+  "development_run": "outputs/regular_season_rates/development/run.json",
+  "development_run_sha256": "fec170e54d2ddc1c4bbb0da39cefd507259f399f52943fa7930e864f496c6bc2",
+  "development_predictions_sha256": "a9484c78ec582f0e4d1fe47909a2b3847f8e0e7a5559042e296f90d76771842e",
+  "development_verification": "outputs/regular_season_rates/development/verification.json",
+  "development_pilot": "outputs/regular_season_rates/pilot_r3/pilot.json",
+  "r4_report": "outputs/regular_season_rates/r4/report.json",
+  "r4_report_sha256": "a8e12406c715fb0ef0e34d2c35c9ca307eccb57744a622e6215097d2b4dcd77d",
+  "prior_run": "outputs/regular_season_rates/usage/run.json",
+  "prior_run_sha256": "7e2ff9946ddaf20a4b32a3b4e95b221843a7adfe2c83759e8d53bdca55da0a7a",
+  "prior_run_note": "latest complete run in the shared development compute ledger at drafting time (cumulative 0.917 h); re-check before freeze",
+  "base_dataset": "regular-season-rates-v1 (labels-v2, same folds, partitions, cohorts and scales)",
+  "portal_version": "portal-movement-v2",
+  "portal_dir": "data/processed/portal_movement/v2",
+  "builders": ["scripts/portal_movement.py"],
+  "runner": "scripts/run_rates_portal.py",
+  "development_years": [2023, 2024],
+  "test_2025_evaluated": false,
+  "arms": {
+    "baseline": "rates-v1 destination vector (6 fields); refit through the new runner and reported against R3 for an exact match per family",
+    "departures_only": "adds year-relative departures (decision arm)",
+    "portal": "adds year-relative arrivals, departures, departures_destination_unknown (descriptive, never adopted)",
+    "portal_raw": "adds raw arrivals, departures, departures_destination_unknown (descriptive, never adopted)",
+    "implementation": "arms differ only in their rows: rates-v1 with explicitly selected portal columns appended to destination and destination_mask (transfer rows; same-school rows get null, masked values). The unchanged R3 fit functions and RatePreprocessor read the whole destination vector; no frozen script is edited",
+    "year_relative": "value minus that outcome year's mean team count for the position group over FBS schools (all pre-cutoff portal entries; a school with no record counts 0)"
+  },
+  "exposure": "departures need only the portal-entry date, public before the cutoff; arrivals and the known/unknown split also depend on CFBD destination fields that may have been recorded after the cutoff. Snapshots were retrieved October 2026, so withdrawn entries may have been edited or removed later; departures_only is less exposed, not clean",
+  "reentry_rows": "32 base transfer rows match a portal re-entry (origin = destination); kept so the cohort equals R3. Only 2023 held-out rate pairs contain them, so the exclusion sensitivity is effectively 2023-only and leaves training unchanged",
+  "transforms": "destination moments are fitted on transfer training (or internal transfer training) and refit for every nested split, pooled across positions as for the existing fields",
+  "suite": {
+    "decision_variants": ["boosted_tree_h3_destination", "gru_pretrained_h3_destination"],
+    "descriptive_variants": "every other R3-selected destination-aware rate-output variant (persistence and totals controls excluded); reported, never adopted",
+    "player_only": "not refit: they never read the destination vector",
+    "configuration": "the R3-selected configuration index; no grid search",
+    "durations": "reselected per arm with the R3 rules",
+    "pretraining": "retrained per arm; player-only, so every arm's encoder checkpoints must equal the baseline's byte for byte (fail otherwise)",
+    "seeds": [0, 1, 2]
+  },
+  "evaluation": {
+    "primary": "frozen S on the R3 held-out complete-rate-pair cohort with all_accepted scales; S = mean(S_2023, S_2024) of seed means",
+    "comparison": "per variant and non-baseline arm: arm - baseline",
+    "intervals": "1,000 paired cluster-bootstrap draws (seed 0), athlete and destination-school groupings, equal year/position cells, minimum 95% valid draws, as R4",
+    "sensitivity": ["excluding_numerator_disagreement, as R3", "excluding re-entry rows (2023 only)"],
+    "secondary": "feature distributions by year; S on arrivals = 0 versus arrivals > 0; raw count/G and yards/G MAE by position and year; seed std",
+    "deferred": "boosted-tree permutation importance of the new columns (HistGradientBoostingRegressor has no feature_importances_); a post hoc descriptive diagnostic if run"
+  },
+  "decision_rule": {
+    "adopt": "for a decision variant only: the departures_only arm is adopted if its S is lower than baseline, both athlete- and destination-grouped 95% intervals of (departures_only - baseline) exclude zero, and the difference has the same sign in 2023 and 2024",
+    "otherwise": "baseline stays; portal and portal_raw are never adopted",
+    "champion": "the R4 champion stays unless an adopted decision variant has the lowest S among the R4 suite (R4 selection-record scores, totals controls excluded) with adopted replacements; exact ties keep the R4 champion",
+    "caveat": "second added-information ablation on the same development held-out rows (after the share ablation), with two pre-named tests here; R3 configurations were chosen for baseline inputs, which biases toward baseline; intervals exclude seed, selection and tuning uncertainty; an adopted arm keeps its retrospective-exposure limit"
+  },
+  "verification": "tests: each arm appends exactly its columns (departures_only reads relative index 1) and same-school rows get null masked values; a missing transfer join or a non-reserved orphan feature row fails; pretraining checkpoints must match across arms. Then reload every new checkpoint, check its arm, destination width and duration, and reproduce predictions, scores and the report",
+  "compute": {
+    "budget_contract": "config/phase1.json",
+    "estimate": "before training: neural step ceilings x the R3 pilot seconds per step, plus ridge and boosted-tree fits x the R3 pilot tabular seconds per fit, over all four arms (baseline refit included), with a 2x margin; fail if it exceeds the remaining development budget read from prior_run",
+    "failure_accounting": "a failed run records status failed with its hours; a retry must chain it"
+  }
+}
