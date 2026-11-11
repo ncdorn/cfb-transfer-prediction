@@ -1,5 +1,41 @@
 # R1 regular-season participation labels
 
+## labels-v3 coverage extension (candidate; feeds rates-v2)
+
+Built November 10, 2026 as **regular-season-participation-v3**, after the R2–R4 benchmark had been run on labels-v2. The changes only extend collection. They were chosen from a coverage review, not from model errors, but the report records `acceptance_rules_frozen_before_model_errors: false`. [rates-v2](regular_season_rate_dataset.md) is built from v3 with both failing gates explicitly waived; R3/R4 were [rerun on it](regular_season_rate_v2_rerun.md).
+
+- **WMT season URLs.** 11 WMT schools returned 404 (or another season) for `/stats/season/YYYY`. Some label seasons by academic year (`/stats/season/2015-16/`); LSU and Georgia Tech use other sport slugs. `config/participation_sources.json` lists candidate paths. A page is used only when its WMT team reports `academicYear == season + 1`. The labels-v2 URL is tried first (except LSU and Georgia Tech, which use their own slugs). No v2 accepted label is lost or changes GP. 54 move from `season_minus_verified_postseason` to `game_level` (same GP) because `--retry-errors` recovered their box scores (Coastal Carolina 2022, Boston College 2023, Florida 2024, Kansas State 2022).
+- **StatCrew tier (gated, currently off).** Old Sidearm seasons without a season report often link per-game StatCrew HTML game books with starters, participation lists and individual stats (`scripts/statcrew_participation.py`). The `statcrew_game_level` rules are in `config/participation_acceptance.json` under `statcrew`. They require every regular game to have a parsed report, every stat line to appear in that game's participation list, roster-unique identity with jersey corroboration, production agreement with CFBD, and never GP=0. The tier is accepted only if it agrees with official labels on at least 98% of at least 200 overlapping records. **It fails:** only 12 records can be compared, and 11 match exactly. With looser parsing before review fixes, 40/48 matched; Maryland 2015's StatCrew lists credited 1–3 more games than its season table, which suggests some schools list players who dressed but did not play. Its 31 would-be labels are therefore `statcrew_unvalidated` (unknown).
+- **Separate caches.** Raw responses go to `data/raw/regular_season_participation/official_v2/`, an APFS clone of `official_v1` plus new fetches. `official_v1` stays the frozen labels-v2 cache.
+
+Result: **19,486 of 33,491 accepted (+996, all game level: WMT URL fixes, plus retried HTTP 500 box scores)**. Accepted-label SHA-256 is `2103b2126218743527615714a1791c6a9a1276fac3624aae040b766833dbf214`. The +996 records feed 642 same-school outcome uses, 1,041 same-school history uses, 39 transfer outcome uses and 117 transfer history uses. Gains by school: Vanderbilt 145, Miami 137, LSU 134, Iowa 120, Notre Dame 117, New Mexico 111, Virginia 111, Georgia Tech 90, Missouri 18, Kansas State 12, Ball State 1. Accepted outcome uses are now 12,774/17,860 same-school and 897/1,207 transfer. The frozen validation is unchanged at 641/645.
+
+Reproduce (polite, robots-respecting, cache-reusing):
+
+```sh
+cp -cR data/raw/regular_season_participation/{official_v1,official_v2}   # APFS clone; once
+mkdir -p data/processed/regular_season_participation/labels-v3
+cp data/processed/regular_season_participation/{labels-v2,labels-v3}/validation_sample.jsonl
+PYTHONPATH=scripts .venv/bin/python scripts/participation_labels.py collect --stage seasons
+PYTHONPATH=scripts .venv/bin/python scripts/participation_labels.py collect --stage postseason
+PYTHONPATH=scripts .venv/bin/python scripts/participation_labels.py collect --stage statcrew --include-reported
+PYTHONPATH=scripts .venv/bin/python scripts/participation_labels.py build
+PYTHONPATH=scripts .venv/bin/python scripts/participation_labels.py collect --stage game_level --retry-errors
+PYTHONPATH=scripts .venv/bin/python scripts/participation_labels.py build   # repeat the last two until no new requests
+```
+
+Sources checked and not usable:
+
+| Source | Reason |
+| --- | --- |
+| stats.ncaa.org | Blocks automated clients (HTTP 403); not circumvented |
+| Kentucky, South Carolina, Arkansas | Publish no machine-readable football stats |
+| WMT 2011–12 | Results table only |
+| `doc_handler.aspx` links (Duke, Arizona, USF) | Disallowed by robots.txt; respected |
+| StatCrew hosts for Tulane, Tulsa and SMU | Gone, and not in the Wayback Machine |
+| `*_ftp.sidearmsports.com` (Alabama, Fresno State, Air Force, Minnesota) and `stats.goarmywestpoint.com` | Fail Python TLS hostname checks (wildcard certificates on underscore or mismatched hostnames); TLS verification was not disabled |
+| StatCrew PDF game books (FSU, Kansas, Ohio State) | Need a two-column layout parser; possible follow-up |
+
 Built November 10, 2026 as **regular-season-participation-v2**, a dated pre-model revision of v1 (below). This is the R1 deliverable of the [rate plan](regular_season_rate_plan.md): verified regular-season games played (GP) for the player/school/seasons in the [R1 inventory](regular_season_participation.md), collected from official school statistics and matched to our CFBD identities. No model was trained or scored. The original totals artifacts and the reserved 2025 outcomes are untouched.
 
 ## Reproduce

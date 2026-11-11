@@ -1,5 +1,5 @@
 {
-  "version": "regular-season-participation-acceptance-v2",
+  "version": "regular-season-participation-acceptance-v3",
   "frozen_at": "2026-11-10",
   "frozen_before": "official participation collection beyond five feasibility probes and before any rate-model error",
   "horizon": {
@@ -12,7 +12,8 @@
   "tiers": {
     "game_level": "regular-season GP counted from complete official box-score participation lists for every accepted game",
     "season_minus_verified_postseason": "official season GP minus the player's appearances in every excluded game, verified from complete official participation lists for each excluded game",
-    "season_no_postseason": "official season GP when the official game list equals the accepted regular-season set"
+    "season_no_postseason": "official season GP when the official game list equals the accepted regular-season set",
+    "statcrew_game_level": "regular-season GP counted from official StatCrew per-game reports (starters plus player participation) for every accepted game, for school/seasons whose official site publishes no season report"
   },
   "season_report_requirements": [
     "official team games equal official team GP total where reported",
@@ -136,10 +137,30 @@
         "Game-level GP of zero is rejected (zero_gp_contradicts_production) when CFBD or official regular-season production is nonzero.",
         "On every platform, a horizon-verified official season GP minus verified postseason that disagrees with the game-level count makes the record validation_disagreement (unknown); unaccepted season tables are still never used as the label."
       ]
+    },
+    {
+      "date": "2026-11-10",
+      "stage": "labels-v3 coverage extension, after the R2-R4 rate benchmark was run on labels-v2",
+      "evidence": "Coverage review only; no model error was used. 11 WMT schools returned 404 or another season for /stats/season/YYYY (they label seasons 2015-16 or use another sport slug), and 246 Sidearm school/seasons without a season report publish StatCrew per-game reports with full participation lists.",
+      "changes": [
+        "WMT season pages are tried at configured candidate paths; a page is used only when its embedded team's academicYear equals season + 1. No labels-v2 accepted record is lost or changes GP; 54 move from season_minus_verified_postseason to game_level because --retry-errors recovered their box scores.",
+        "New statcrew_game_level tier (rules under 'statcrew'), gated by validation against official-report labels."
+      ]
     }
   ],
   "game_level_only_platforms": [
     "sidearm_classic",
     "wmt"
-  ]
+  ],
+  "statcrew": {
+    "applies_to": "Sidearm school/seasons whose season page has no cumulative report; every CFBD regular game must match an official schedule game with a parsed StatCrew report",
+    "report_integrity": "each report must name both teams, list >= 20 starters per team, reconcile every Totals row, and list every athlete with a rushing, passing or receiving line in that game's participation",
+    "identity": "an entry is the athlete when its name is surname/given compatible and it is an exact full-name match or carries the athlete's CFBD roster jersey or the uniform on the athlete's own exact-name entries, and no other CFBD roster player at the school/season satisfies the same rule; any unassigned entry compatible only with the athlete makes the record unknown",
+    "zero_gp": "never accepted: there is no season roster table, so absence from every game list is unknown",
+    "numerator": "summed StatCrew regular-season production must agree with CFBD within numerator_tolerance; the 15% relaxed rule applies only when every counted entry is an exact full-name match; production in a game where the athlete was not found makes the record unknown",
+    "validation": "on school/seasons that also have accepted official-report labels and identical accepted game sets, StatCrew GP is compared to the official label",
+    "required_exact_agreement": 0.98,
+    "minimum_compared": 200,
+    "gate": "if the validation gate fails, every statcrew_game_level label becomes statcrew_unvalidated (unknown)"
+  }
 }

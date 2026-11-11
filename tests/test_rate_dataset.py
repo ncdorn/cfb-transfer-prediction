@@ -115,6 +115,13 @@ class LabelTests(unittest.TestCase):
         self.assertEqual(flat["history"][10:], [10.0, 50.0, 10, 1.0, 5.0])
         self.assertEqual((flat["targets"], flat["target_mask"]), ([2.0, 10.0, 12], [True, True, True]))
 
+    def test_participation_gates_need_explicit_waivers(self):
+        gates = {"a": True, "b": False}
+        b.check_gates(gates, {"b": "reason"})
+        for waived in ({}, {"a": "passing gate"}, {"c": "unknown gate"}, {"b": ""}, {"b": None}, ["b"]):
+            with self.assertRaises(ValueError):
+                b.check_gates(gates, waived)
+
 
 class FoldTests(unittest.TestCase):
     def rows(self):

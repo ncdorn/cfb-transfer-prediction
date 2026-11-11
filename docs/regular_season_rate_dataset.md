@@ -1,5 +1,31 @@
 # R2 regular-season rate dataset and executable configs
 
+## rates-v2 (labels-v3)
+
+Built November 11, 2026 as **regular-season-rates-v2**: the same builder, base folds and rules as rates-v1, joined to [labels-v3](regular_season_participation_labels.md) instead of labels-v2. R3/R4 were [rerun on it](regular_season_rate_v2_rerun.md) as a post hoc sensitivity check. The frozen v1 results stay on rates-v1.
+
+labels-v3 fails two participation gates, and [`config/regular_season_rates_dataset_v2.json`](../config/regular_season_rates_dataset_v2.json) waives both by name, with reasons. The user approved the waivers on November 11, 2026. The waivers apply only to the pinned accepted-label SHA-256 (`2103b212…`), and each needs a written reason. The builder fails on any unnamed failing gate, any waiver of a passing gate, or any accepted StatCrew label while that gate is waived. It records the gates and waivers in the manifest.
+
+- `acceptance_rules_frozen_before_model_errors`: the v3 source changes came after rates-v1 model errors were seen. They only extend coverage, but any rates-v2 comparison is not pre-registered against those errors.
+- `statcrew_validation_met`: the StatCrew tier failed validation, so it is switched off and supplies no accepted labels.
+
+| Non-reserved outcomes | rates-v1 | rates-v2 |
+| --- | --- | --- |
+| Same-school GP labels / rate pairs | 12,132 / 12,132 | 12,774 / 12,774 |
+| Transfer GP labels / rate pairs | 858 / 855 | 897 / 894 |
+| Accepted history slots (same-school, offsets −1/−2/−3) | 9,864 / 5,627 / 2,716 | 10,423 / 5,955 / 2,870 |
+| Accepted history slots (transfer, non-reserved) | 829 / 692 / 422 | 871 / 732 / 457 |
+
+The fold/position support check passes for both variants. The smallest cells are 22 transfer-train and 5 internal transfer-train rate pairs (rates-v1: 21 and 5). Rebuilding rates-v1 with the updated builder reproduces its output hashes, folds and coverage.
+
+```sh
+.venv/bin/python scripts/rate_support.py --labels data/processed/regular_season_participation/labels-v3/labels.jsonl \
+  --output outputs/regular_season_rates/support_v3.json
+.venv/bin/python scripts/build_rate_dataset.py --config config/regular_season_rates_dataset_v2.json
+```
+
+## rates-v1
+
 Frozen November 10, 2026 as **regular-season-rates-v1**. This is the R2 deliverable of the [rate plan](regular_season_rate_plan.md): a shared rate dataset on the frozen `retrospective-v1` folds, executable development configs and a compute pilot. No model was trained to completion. The pilot timed five-epoch fits and recorded no validation or held-out error. `retrospective-v1`, the original forecasts and the reserved 2025 outcomes are untouched.
 
 ## Reproduce

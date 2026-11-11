@@ -10,9 +10,11 @@ The current planned benchmark is [`regular_season_rates.json`](regular_season_ra
 | `phase4_*diagnostic.json`, `mlp_*.json`, `gru_random_split_*.json` | Targeted totals follow-ups | Separate historical experiments |
 | `player_exposure.json`, `player_exposure_source_review.json` | Prior full-season GP/rate features and adjudicated source conflicts | Completed feature experiment; regular-season totals targets |
 | `rate_outputs.json` | Direct full-season rates versus full-season totals plus GP | Completed exploratory diagnostic; includes postseason |
-| `participation_sources.json`, `participation_acceptance.json` | Official participation sources and R1 label acceptance/validation rules | Frozen; dated labels-v2 revision |
+| `participation_sources.json`, `participation_acceptance.json` | Official participation sources and R1 label acceptance/validation rules | Dated revisions; labels-v2 frozen, labels-v3 revision after R2–R4 |
 | `regular_season_rates.json` | Reliable regular-season appearances, rate model/pretraining reruns, then original forecast comparison | Planning contract; R1–R4 gates passed |
 | `regular_season_rates_dataset.json`, `regular_season_rates_dev.json` | R2 rate dataset contract; executable R3 grids, loss, selection, GP converter | Frozen before R3 |
+| `regular_season_rates_dataset_v2.json` | rates-v2: rates-v1 contract on labels-v3, two named participation-gate waivers | Built November 11, 2026 |
+| `regular_season_rates_dev_v2.json`, `regular_season_rates_r4_v2.json` | [R3/R4 rerun on rates-v2](../docs/regular_season_rate_v2_rerun.md): v1 rules, v2 data and output paths | Run November 11, 2026; post hoc sensitivity check |
 | `regular_season_rates_r4.json` | R4 robustness slices, bootstrap, athlete purge, order diagnostic, original-forecast comparison, selection record | Declared before R4 outputs |
 | `rate_gru_random_split_80_20_diagnostic.json` | Athlete-grouped shuffled 80/20 split for the selected R3 rate GRUs | Exploratory diagnostic; not used for selection |
 | `regular_season_rates_usage.json` | Prior-season workload-share history features ([doc](../docs/regular_season_rate_usage.md)) | Frozen and run; not adopted |

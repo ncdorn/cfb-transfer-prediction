@@ -8,7 +8,7 @@ from pathlib import Path
 
 from participation_labels import ACCEPTANCE, SOURCES, digest, write_jsonl
 
-VERSION = "regular-season-participation-v2"
+VERSION = "regular-season-participation-v3"
 
 
 def count_by(rows, *keys):
@@ -73,14 +73,14 @@ def espn_agreement(labels, inventory_dir):
                       if c.get("reported_games") is not None and c.get("reported_horizon") == "full_season_including_postseason"}
             if len(values) == 1:
                 claims[(r["player_id"], r["school"], r["season"])] = values.pop()
-    pairs = [(l["evidence"]["official_full_season_gp"], claims[k]) for l in labels
-             if l["evidence"] and l["evidence"]["official_full_season_gp"] is not None
+    pairs = [(l["evidence"]["official_full_season_gp"], claims[k]) for l in labels  # StatCrew evidence has none
+             if l["evidence"] and l["evidence"].get("official_full_season_gp") is not None
              and (k := (l["player_id"], l["school"], l["season"])) in claims]
     return {"pairs": len(pairs), "exact": sum(a == b for a, b in pairs),
             "absolute_difference": dict(sorted(Counter(abs(a - b) for a, b in pairs).items()))}
 
 
-def write_outputs(args, acceptance, summaries, labels, sampled):
+def write_outputs(args, acceptance, summaries, labels, sampled, statcrew_check):
     out = args.output_dir
     out.mkdir(parents=True, exist_ok=True)
     labels = sorted(labels, key=lambda l: (l["season"], l["school"], l["player_id"]))
@@ -99,6 +99,7 @@ def write_outputs(args, acceptance, summaries, labels, sampled):
     validation = validation_report(labels, sampled, acceptance) if sampled else None
     if validation:
         (out / "validation.json").write_text(json.dumps(validation, indent=2) + "\n")
+    (out / "statcrew_validation.json").write_text(json.dumps(statcrew_check, indent=2) + "\n")
     uses = [{"cohort": u["cohort"], "role": u["role"], "position": u["position"], "season": l["season"],
              "status": l["label_status"], "tier": l["verification_tier"],
              "accepted": l["label_status"] == "accepted",
@@ -139,7 +140,9 @@ def write_outputs(args, acceptance, summaries, labels, sampled):
         "validation": None if not validation else {k: validation[k] for k in (
             "school_seasons", "compared_both_tiers", "exact_agreement", "exact_agreement_rate", "support_met",
             "agreement_met")},
-        "gates": {"acceptance_rules_frozen_before_model_errors": True,
+        "statcrew_validation": {k: v for k, v in statcrew_check.items() if k != "disagreements"},
+        "gates": {"acceptance_rules_frozen_before_model_errors": False,  # v3 revision follows the R2-R4 benchmark
+                  "statcrew_validation_met": statcrew_check["gate_met"],
                   "validation_support_met": bool(validation and validation["support_met"]),
                   "validation_agreement_met": bool(validation and validation["agreement_met"])},
     }

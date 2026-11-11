@@ -1,4 +1,4 @@
-"""Build regular-season-rates-v1: retrospective-v1 examples joined to verified regular-season GP. Offline.
+"""Build regular-season-rates-v1/v2: retrospective-v1 examples joined to verified regular-season GP. Offline.
 
 Rates use CFBD regular-season totals divided by accepted official regular-season GP (R1 labels). History
 slots gain verified GP and their matching rates. Unknown GP stays masked, GP=0 makes rates undefined, and
@@ -34,6 +34,16 @@ def write_jsonl(path, rows):
     with open(path, "w") as stream:
         for row in rows:
             stream.write(json.dumps(row, sort_keys=True, allow_nan=False) + "\n")
+
+
+def check_gates(gates, waived):
+    """Every participation gate passes unless the config explicitly waives it; a waiver must name a failing gate."""
+    if not isinstance(waived, dict) or not all(isinstance(r, str) and r.strip() for r in waived.values()):
+        raise ValueError("Gate waivers must map each gate name to a written reason")
+    if set(waived) - set(gates) or any(gates[g] for g in waived):
+        raise ValueError(f"Waivers {sorted(waived)} must name failing gates of {gates}")
+    if not all(ok for g, ok in gates.items() if g not in waived):
+        raise ValueError(f"Participation gates not met: {gates}")
 
 
 def label_index(records, games_max):
@@ -306,10 +316,16 @@ def main():
     labels_path = label_dir / "labels.jsonl"
     if report["version"] != config["participation_version"] or digest(labels_path) != report["outputs"]["labels.jsonl"]:
         raise ValueError("Participation labels do not match their report")
-    if not all(report["gates"].values()):
-        raise ValueError(f"Participation gates not met: {report['gates']}")
+    waived = config.get("waived_participation_gates", {})
+    check_gates(report["gates"], waived)
+    if waived and config.get("participation_accepted_label_sha256") != report["accepted_label_sha256"]:
+        raise ValueError("Gate waivers apply only to the accepted-label build they pin")
 
-    labels = label_index(read_jsonl(labels_path), config["games_max"])
+    records = read_jsonl(labels_path)
+    if "statcrew_validation_met" in waived and any(
+            r["label_status"] == "accepted" and str(r["verification_tier"]).startswith("statcrew") for r in records):
+        raise ValueError("StatCrew validation is waived, but StatCrew labels are accepted")
+    labels = label_index(records, config["games_max"])
     reserved = set(config["reserved_outcome_years"])
     base_rows = read_jsonl(source_path)
     flat_masks = {r["example_id"]: r["destination_mask"] for r in read_jsonl(base_dir / "flat.jsonl")}
@@ -328,10 +344,12 @@ def main():
         "dataset_version": config["dataset_version"], "built_at": datetime.now(timezone.utc).isoformat(),
         "config": config, "config_sha256": digest(args.config),
         "script_hashes": {str(script): digest(script)},
-        "inputs": {str(p): digest(p) for p in (base_dir / "manifest.json", source_path, base_dir / "flat.jsonl",
-                                               labels_path, label_dir / "report.json",
-                                               Path("config/participation_acceptance.json"))},
+        "inputs": {**{str(p): digest(p) for p in (base_dir / "manifest.json", source_path, base_dir / "flat.jsonl",
+                                                  labels_path, label_dir / "report.json")},
+                   # the acceptance rules the labels were built with, not the working-tree copy
+                   "config/participation_acceptance.json": report["inputs"]["config/participation_acceptance.json"]},
         "participation_accepted_label_sha256": report["accepted_label_sha256"],
+        "participation_gates": report["gates"], "waived_participation_gates": waived,
         "prediction_cutoff": "August 1 00:00 UTC of the outcome year (inherited from retrospective-v1)",
         "schema": {
             "history_slot_fields": config["history_slot_fields"], "history_order": [-3, -2, -1],
