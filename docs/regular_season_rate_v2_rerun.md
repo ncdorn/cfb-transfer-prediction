@@ -15,6 +15,7 @@ This is not a pre-registered test. labels-v3 was built after the v1 R3/R4 result
 .venv/bin/python scripts/run_rates_r4.py verify --config config/regular_season_rates_r4_v2.json --output-dir outputs/regular_season_rates/rates_v2/r4
 ```
 
+- **Worktree.** These runs were made from `.claude/worktrees/athlete-stats-scraping-d36a97`, and R3 records script hashes by absolute path. So `run_rates.py verify` and `run_rates_r4.py` must be run from that worktree, which must stay at that path (it symlinks `data`, `outputs` and `.venv` to the main checkout). From the main checkout they fail the R3 script check. The [portal rerun](regular_season_rate_portal.md#rerun-on-rates-v2-november-11-2026) chains from this ledger and is its current tip (1.166 h).
 - **Configs.** [`config/regular_season_rates_dev_v2.json`](../config/regular_season_rates_dev_v2.json) and [`config/regular_season_rates_r4_v2.json`](../config/regular_season_rates_r4_v2.json) differ from the v1 configs only in contract version, dataset, prior run and output paths. The R4 config also has a new `declared` note.
 - **Outputs.** All outputs (ignored) are in `outputs/regular_season_rates/rates_v2/`. `development/summary.md` and `r4/summary.md` have the full tables.
 - **Verification.** R3 verify reloaded 350 fits and 72 pretraining checkpoints and reproduced them exactly. R4 verify reproduced its 48 purged fits and the full report.
