@@ -1,7 +1,7 @@
 {
   "contract_version": "regular-season-rates-usage-v1",
-  "status": "draft",
-  "declared": "2026-11-10, drafted after R4 and the per-game endpoint decision; before any usage-feature dataset, fit or output exists. Must be frozen (status, hash) before the first fit.",
+  "status": "frozen",
+  "declared": "2026-11-10, drafted after R4 and the per-game endpoint decision; before any usage-feature dataset, fit or output exists. Must be frozen (status, hash) before the first fit. Frozen 2026-11-11 after the horizon audit, the team-totals build and the usage-v1 build, before any usage-arm fit; pre-freeze revision: the cfbd_usage arm is dropped (the audit ruled out adoption and its duplicate policy is open).",
   "question": "Does adding prior-season workload share to each history slot lower the frozen per-game score S?",
   "development_config": "config/regular_season_rates_dev.json",
   "development_run": "outputs/regular_season_rates/development/run.json",
@@ -11,18 +11,24 @@
   "development_pilot": "outputs/regular_season_rates/pilot_r3/pilot.json",
   "r4_report": "outputs/regular_season_rates/r4/report.json",
   "r4_report_sha256": "a8e12406c715fb0ef0e34d2c35c9ca307eccb57744a622e6215097d2b4dcd77d",
-  "prior_run": null,
-  "prior_run_note": "pin to the latest complete development ledger run at freeze time",
+  "prior_run": "outputs/regular_season_rates/rates_v2/r4/run.json",
+  "prior_run_sha256": "1415326662d23eede4614cd69524c15d847547903c6482acd2fca5ea6db2f82a",
+  "prior_run_note": "latest complete run in the shared development compute ledger at freeze time (cumulative 0.835 h): the rates-v2 R4 run written from the athlete-stats-scraping worktree; its code and data are not on this branch",
   "base_dataset": "regular-season-rates-v1 (labels-v2, same folds, partitions, cohorts and scales)",
   "dataset_version": "regular-season-rates-usage-v1",
+  "dataset_dir": "data/processed/regular_season_rates/usage-v1",
+  "team_totals_dir": "data/processed/team_regular_totals/v1",
+  "builders": ["scripts/team_regular_totals.py", "scripts/build_usage_dataset.py"],
+  "runner": "scripts/run_rates_usage.py",
   "development_years": [2023, 2024],
   "test_2025_evaluated": false,
   "arms": {
     "baseline": "refit end to end through the new runner with both new field groups absent; report whether it reproduces R3 predictions exactly per family, and if not, its difference from R3",
-    "field_groups": "one usage-v1 dataset carries both field groups; each arm selects its own group and baseline selects neither",
+    "field_groups": "usage-v1 carries the share group; baseline uses rates-v1, which equals usage-v1 with the shares dropped (checked row by row at load)",
     "share": "adds count_share and yards_share, each with a mask, after the five existing fields in every history slot",
-    "cfbd_usage": "adds the eight CFBD /player/usage fractions (overall, pass, rush, firstDown, secondDown, thirdDown, standardDowns, passingDowns), each with a mask, after the five existing fields in every history slot"
+    "implementation": "both arms call the unchanged R3 fit functions with their own checkpoints and predictions; the only difference is the preprocessor class the R3 runner instantiates (5 or 7 fields per slot)"
   },
+  "revisions": ["2026-11-11, before freeze and before any fit: the cfbd_usage arm (eight /player/usage fractions) is dropped; it could never be adopted, and its duplicate (id, team) policy is unresolved"],
   "share": {
     "numerator": "the slot's existing regular-season count and yards, unchanged",
     "denominator_source": "CFBD /games/teams, seasonType=regular, summed over the slot school's games in that season",
@@ -35,7 +41,7 @@
     },
     "parsing": "box stats are strings; completionAttempts is 'C-A'; fail on any value that does not parse",
     "rb_caveat": "team rushing attempts include QB carries and sacks; the RB share is a share of team rushing",
-    "present_when": "slot roster-verified, player total observed, every completed CFBD seasonType=regular game for the school-season (cached games_{year}_seasonType_regular_classification_fbs.json, as in Phase 1 game validation) has exactly one team box line and no box line falls outside that schedule, and the denominator is positive",
+    "present_when": "slot roster-verified, player total observed, every completed CFBD seasonType=regular game for the school-season (cached games_{year}_seasonType_regular_classification_fbs.json, as in Phase 1 game validation) has exactly one team box line no box line falls outside that schedule, every line carries passing and rushing stats (CFBD stub lines with defensive stats only make the school-season incomplete), and the denominator is positive",
     "manifest_cross_check": "R1 school_seasons.jsonl kind=regular rows only; many manifest school-seasons have empty or partial game lists, so the manifest never masks a share",
     "otherwise": "masked; never imputed"
   },
@@ -50,7 +56,7 @@
     "promotion": "not under this contract"
   },
   "collection": {
-    "games_teams": "/games/teams seasonType=regular classification=fbs, one call per regular-season week 2011-2024 (214 weeks in the cached schedules); existing team-level games_teams_* caches are cross-checked, not skipped; slots without a complete FBS box set (e.g. FCS schools) are masked and counted in coverage",
+    "games_teams": "/games/teams seasonType=regular classification=fbs, one call per regular-season week 2011-2024 (214 weeks, fetched 2026-11-11; 19 of 1,798 FBS school-seasons incomplete: 17 missing a box, 2 with a stub line); existing team-level games_teams_* caches are cross-checked, not skipped; slots without a complete FBS box set (e.g. FCS schools) are masked and counted in coverage",
     "player_usage": "2011-2024 cached 2026-11-11 (14 year-level calls)",
     "budget": "3,000 CFBD calls per month shared by the project; check remaining usage and estimate uncached calls first",
     "cutoff": "every slot season ends before its example's August 1 cutoff; the existing history_slot check stays; no outcome-season data are read",
@@ -70,16 +76,16 @@
   },
   "evaluation": {
     "primary": "frozen S on the R3 held-out complete-rate-pair cohort with all_accepted scales; S = mean(S_2023, S_2024) of seed means",
-    "comparison": "per variant: share - baseline and cfbd_usage - baseline",
+    "comparison": "per variant: share - baseline",
     "intervals": "1,000 paired cluster-bootstrap draws (seed 0), athlete and destination groupings, equal year/position cells, minimum 95% valid draws, as R4",
     "sensitivity": ["excluding_numerator_disagreement, as R3"],
-    "coverage": "share and usage mask rates by year, position, cohort and slot offset",
+    "coverage": "share mask reasons by cohort, position and slot offset (usage-v1 manifest)",
     "secondary": "raw count/G and yards/G MAE/RMSE by position and year; seed std"
   },
   "decision_rule": {
     "adopt": "for a decision variant only: the share arm is adopted if its S is lower than baseline, both athlete- and destination-grouped 95% intervals of (share - baseline) exclude zero, and the difference has the same sign in 2023 and 2024",
     "otherwise": "baseline stays",
-    "cfbd_usage": "never adopted under this contract",
+    "cfbd_usage": "arm dropped before freeze",
     "champion": "the R4 champion stays unless an adopted decision variant has the lowest S among the R4 suite (R4 selection-record scores, totals controls excluded) with adopted replacements; exact ties keep the R4 champion; reported alongside the R4 champion",
     "caveat": "two pre-named tests on the development folds; R3 configurations were chosen for baseline inputs on these held-out rows, which biases the comparison toward baseline; intervals exclude seed, selection and tuning uncertainty"
   },
@@ -92,10 +98,10 @@
     "usage_post_hoc": "5 QBs with no regular-season passing row had positive usage.pass and postseason attempts",
     "doc": "docs/regular_season_rate_usage.md#horizon-audit-november-11-2026"
   },
-  "verification": "tests: the builder with the new fields dropped reproduces rates-v1 exactly; an incomplete box set masks the share; duplicate usage or box rows fail; no slot reads outcome-season data. Then reload every new transfer checkpoint, check its arm and duration against the run log, and reproduce predictions, scores and the report; pretraining checkpoints are hash-checked and linked to their fine-tunes",
+  "verification": "tests: the builder with the new fields dropped reproduces rates-v1 exactly (also checked row by row at load); an incomplete or stub box set masks the share; conflicting box rows fail; the 7-field preprocessor with 5 fields equals RatePreprocessor; no slot reads outcome-season data. Then reload every new transfer checkpoint, check its arm and duration against the run log, and reproduce predictions, scores and the report; pretraining checkpoints are hash-checked and linked to their fine-tunes",
   "compute": {
     "budget_contract": "config/phase1.json",
-    "estimate": "before training: neural step ceilings x the R3 pilot seconds per step, plus ridge and boosted-tree fits x the R3 pilot tabular seconds per fit, over all three arms (baseline refit included), with a 2x margin; fail if it exceeds the remaining development budget read from prior_run",
+    "estimate": "before training: neural step ceilings x the R3 pilot seconds per step, plus ridge and boosted-tree fits x the R3 pilot tabular seconds per fit, over both arms (baseline refit included), with a 2x margin; fail if it exceeds the remaining development budget read from prior_run",
     "failure_accounting": "a failed run records status failed with its hours; a retry must chain it"
   }
 }

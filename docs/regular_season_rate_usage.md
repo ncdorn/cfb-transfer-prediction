@@ -1,6 +1,6 @@
-# Draft: prior-season usage features (pre-R5)
+# Prior-season workload-share features (pre-R5)
 
-**Status: draft contract, not frozen, not run.** Drafted November 10, 2026, after R4 and the [per-game endpoint decision](regular_season_rate_plan.md#r5-freeze-the-revised-final-test-contract). The pre-run [horizon audit](#horizon-audit-november-11-2026) is complete. No usage-feature dataset, fit or output exists. The rules are in [`config/regular_season_rates_usage.json`](../config/regular_season_rates_usage.json), which must be frozen before the first fit. 2025 is not evaluated. This is the added-information ablation proposed in [model improvement research §1 and §3](model_improvement_research.md#1-add-exposure-and-relative-team-context).
+**Status: frozen and run; the share arm is not adopted.** Drafted November 10, 2026, after R4 and the [per-game endpoint decision](regular_season_rate_plan.md#r5-freeze-the-revised-final-test-contract). It was frozen November 11 (config sha256 `b38f822e72f7…`), after the [horizon audit](#horizon-audit-november-11-2026), and run the same day; see [results](#results-november-11-2026). The rules are in [`config/regular_season_rates_usage.json`](../config/regular_season_rates_usage.json). 2025 is not evaluated. This is the added-information ablation proposed in [model improvement research §1 and §3](model_improvement_research.md#1-add-exposure-and-relative-team-context).
 
 ## Question
 
@@ -12,7 +12,7 @@ Each history slot holds the player's own count, yards and GP. It does not say ho
 | --- | --- | --- |
 | baseline | nothing; refit through the new runner with the new fields absent, and reported against R3 for an exact match per family | reference |
 | share | `count_share`, `yards_share`, each with a mask | decision |
-| cfbd_usage | the eight CFBD `/player/usage` fractions, each with a mask | descriptive; never adopted |
+| ~~cfbd_usage~~ | ~~the eight CFBD `/player/usage` fractions~~ | dropped before freeze (see below) |
 
 **Share arm.** Numerator: the slot's existing regular-season count and yards, unchanged. Denominator: the slot school's regular-season team totals, summed from CFBD `/games/teams` with `seasonType=regular`. That is the same horizon as the numerator, including conference championships and excluding bowls and playoffs.
 
@@ -44,7 +44,7 @@ A share is present only when all of these hold; otherwise it is masked, never im
 | 2014 | 22 |
 | 2024 | 25 (QB 4, RB 7, WR 9, TE 5; `overall` sums to about 1.8 because a pass credits both passer and target) |
 
-Join usage rows by CFBD player ID, slot school and season. An unmatched slot is masked. Fail on duplicates. **Open before freezing:** the cached usage files have 20–78 duplicate (ID, team) keys a season (2013–2024), some with different values, so a duplicate policy must be set before this arm can be built.
+Join usage rows by CFBD player ID, slot school and season. An unmatched slot is masked. Fail on duplicates. **Unresolved (the arm was dropped before freeze):** the cached usage files have 20–78 duplicate (ID, team) keys a season (2013–2024), some with different values, so a duplicate policy would be needed before any future usage arm.
 
 ## Data and cutoff
 
@@ -53,7 +53,7 @@ Join usage rows by CFBD player ID, slot school and season. An unmatched slot is 
   - `/player/usage` for 2011–2024 is already cached (14 year-level calls, November 11, 2026).
   - All of it counts against the project's 3,000-call monthly budget. Check remaining usage first.
 - **Cutoff:** every slot season ends before its example's August 1 cutoff; the existing `history_slot` check stays. No outcome-season data are read. Data are fetched today, so later CFBD stat corrections are included, as with every other CFBD input.
-- **Dataset:** `regular-season-rates-usage-v1`, built from `rates-v1` (labels-v2, same folds, partitions, cohorts and scales). One dataset carries both field groups after the existing five per slot. Each arm selects its own group, and baseline selects neither. Transfer and same-school inputs get the same fields, so scratch and pretrained comparisons stay matched.
+- **Dataset:** `regular-season-rates-usage-v1`, built from `rates-v1` (labels-v2, same folds, partitions, cohorts and scales). It adds the two share fields after the existing five per slot. Baseline uses rates-v1, which equals usage-v1 with the shares dropped; the runner checks this row by row. Transfer and same-school inputs get the same fields, so scratch and pretrained comparisons stay matched.
 
 ## Evaluation and decision
 
@@ -65,21 +65,17 @@ Join usage rows by CFBD player ID, slot school and season. An unmatched slot is 
   - the difference has the same sign in 2023 and 2024.
 
   The R4 champion stays unless an adopted variant then has the lowest S among the R4 suite (R4 selection-record scores, totals controls excluded). The result is reported alongside the R4 champion.
-- **Coverage:** report share and usage mask rates by year, position, cohort and slot offset.
+- **Coverage:** share mask reasons by cohort, position and slot offset (usage-v1 manifest).
 - **Reference check:** report whether the baseline refit reproduces R3 exactly per family, and if not, its difference from R3.
 - **Bias:** R3 chose each configuration for the baseline inputs on these same held-out rows, so the comparison is biased toward baseline. The intervals also exclude seed, selection and tuning uncertainty.
 
 ## Before running
 
 - ~~Audit the horizon before freezing.~~ Done; see below.
-- Freeze the config: set its status, record its hash, and pin `prior_run` to the latest complete ledger run.
-- Add tests that:
-  - the builder with the new fields dropped reproduces `rates-v1` exactly;
-  - an incomplete box set masks the share;
-  - duplicate usage or box rows fail;
-  - no slot reads outcome-season data.
-- After fitting, reload every new transfer checkpoint and check its arm and duration. Hash-check the retrained pretraining checkpoints and link them to their fine-tunes.
-- Estimate compute for all three arms, baseline refit included, with a 2× margin from the R3 pilot. Fail if it exceeds the remaining development budget.
+- ~~Freeze the config.~~ Done: status, `prior_run` and its hash are set. The config's own hash is recorded in each run's `config_sha256`.
+- ~~Add tests.~~ Done: [`tests/test_rate_usage.py`](../tests/test_rate_usage.py) covers share denominators and masks, the outcome-season guard, incomplete, stub and conflicting box sets, and the 5-field equivalence with `RatePreprocessor`. The runner also checks row by row that usage-v1 minus the shares equals rates-v1.
+- ~~Verify after fitting.~~ Done: all checkpoints were reloaded and the report reproduced (see results).
+- ~~Estimate compute.~~ Done: 0.767 h with the 2× margin, against 11.165 h remaining.
 
 ## Horizon audit (November 11, 2026)
 
@@ -119,6 +115,54 @@ The 5/1 split carries no horizon information. In all 6 pairs, usage exceeded bot
 - **The horizons barely differ.** The median gap between the two horizons' shares was 5.5%, below the 10% discriminating threshold. That is why few pairs qualified.
 
 **Consequences.**
-- The share arm proceeds as drafted.
+- The share arm can proceed as specified (it was then run; see results).
 - The usage arm stays descriptive-only. It cannot be promoted under this contract: it very likely includes postseason plays, and its denominator differs from box-score team totals.
 - `config/usage_horizon_audit.json` is not committed. Its freeze before fetching rests on its `declared` field and the report's `config_sha256`.
+
+## Results (November 11, 2026)
+
+**Implementation.**
+- **Inputs:** [`team_regular_totals.py`](../scripts/team_regular_totals.py) summed 214 week-level `/games/teams` regular-season box files into FBS team totals. 19 of 1,798 school-seasons are incomplete and masked: 17 are missing a box and 2 have a stub line with defensive stats only. [`build_usage_dataset.py`](../scripts/build_usage_dataset.py) then built usage-v1.
+- **Runner:** [`run_rates_usage.py`](../scripts/run_rates_usage.py) runs the unchanged R3 fit functions once per arm. The only difference between arms is the preprocessor, which reads 5 or 7 fields per slot.
+- **Revision before freeze:** the CFBD usage arm was dropped. It could never be adopted, and its duplicate-row policy is unresolved.
+- **Compute:** 0.082 CPU hours; the cumulative ledger stands at 0.917 h. Its `prior_run` is the rates-v2 R4 run written from another worktree, because the ledger is shared.
+- **Checks:** the baseline refit reproduced R3 exactly for all 18 variants. Verify reloaded all 184 fits and 72 pretraining checkpoints and reproduced the report.
+
+**Share coverage** (history slots, from the usage-v1 manifest):
+
+| Reason | Same-school | Transfer |
+| --- | ---: | ---: |
+| present | 24,098 | 3,254 |
+| slot unverified | 16,951 | 1,065 |
+| player total unobserved | 12,106 | 994 |
+| no FBS team totals | 242 | 76 |
+| team totals incomplete | 183 | 8 |
+
+**Outcome: not adopted.** The share arm lowered S for 15 of 18 variants, but neither decision variant met the rule:
+
+| Variant | Baseline S | Share S | Difference | 2023 / 2024 | Athlete 95% | Destination 95% |
+| --- | ---: | ---: | ---: | --- | --- | --- |
+| boosted_tree_h3_destination (R4 champion) | 0.6921 | 0.6853 | −0.0068 | −0.0126 / −0.0010 | [−0.0191, +0.0047] | [−0.0206, +0.0068] |
+| gru_pretrained_h3_destination | 0.6989 | 0.6984 | −0.0005 | −0.0012 / +0.0003 | [−0.0083, +0.0075] | [−0.0087, +0.0077] |
+
+- For the champion, both years improved, but both intervals include zero.
+- For the pretrained GRU, the effect is essentially zero and the years disagree in sign.
+- The R4 champion stays.
+
+**Descriptive variants** (reported, never adopted):
+- **Ridge improves clearly:** h3 destination −0.0087 and h3 player −0.0085, with both intervals excluding zero.
+- **The rest:** most other variants move by about −0.001 to −0.013, all with intervals that include zero. `mlp_h1_destination` gets worse (+0.0113, both intervals at or above zero), and `mlp_h1_player` and `gru_pretrained_h3_player` also worsen.
+- **Pattern:** ridge h3 improves clearly in both years. Other variants are mixed in sign by year.
+
+Full tables are in `outputs/regular_season_rates/usage/summary.md` and `report.json` (git-ignored).
+
+**Known gaps** (from the post-run code review; none changes these results):
+- **Failure chaining:** the runner has no `--prior-failed-run`, so a failed run's hours would not chain into the ledger.
+- **Builder provenance:** usage-v1's builder and input hashes are recorded in its manifest but not enforced at load.
+- **Verify mode is weaker than the GP-weighting template:**
+  - it checks the arm preprocessor with `isinstance` rather than an exact type;
+  - it has no per-arm count check of prediction groups;
+  - it links pretraining checkpoints against both arms together, not per arm.
+- **Mismatched yard definitions:** yards denominators are net of sacks while player numerators are gross. Four QB yards shares slightly exceed 1 (max 1.003). Negative shares come from negative player yardage.
+
+Fixing these changes the hashed runner or config, so they belong in a successor contract.

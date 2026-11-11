@@ -15,7 +15,7 @@ The current planned benchmark is [`regular_season_rates.json`](regular_season_ra
 | `regular_season_rates_dataset.json`, `regular_season_rates_dev.json` | R2 rate dataset contract; executable R3 grids, loss, selection, GP converter | Frozen before R3 |
 | `regular_season_rates_r4.json` | R4 robustness slices, bootstrap, athlete purge, order diagnostic, original-forecast comparison, selection record | Declared before R4 outputs |
 | `rate_gru_random_split_80_20_diagnostic.json` | Athlete-grouped shuffled 80/20 split for the selected R3 rate GRUs | Exploratory diagnostic; not used for selection |
-| `regular_season_rates_usage.json` | Prior-season workload-share and CFBD usage history features ([draft](../docs/regular_season_rate_usage.md)) | Draft; not frozen or run |
+| `regular_season_rates_usage.json` | Prior-season workload-share history features ([doc](../docs/regular_season_rate_usage.md)) | Frozen and run; not adopted |
 
 Keep historical configurations and output directories intact. New dataset/run manifests must record configuration, source, input, fold and checkpoint hashes. Freeze coverage rules and source adjudication before looking at candidate errors. Unknown participation is not a zero label. A reported GP field must have an audited regular-season horizon; neither stat-bearing game counts nor full-season GP may silently replace it.
 

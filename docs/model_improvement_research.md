@@ -53,7 +53,7 @@ This is a measurable objective mismatch, not proof that changing it will help. H
 
 Add a small set of dated predictors: whether the previous primary producer departed before cutoff; remaining prior workload among verified returners; number of credible competing transfers; and explicit preseason expectations of the incoming player's role. Separate an analyst's expectation from a confirmed starter announcement. Include source and uncertainty flags.
 
-CFBD documents player usage and returning-production endpoints. The latter is described as a forward-looking preseason dataset, but a historical year in today's response does not establish its exact August 1 vintage. Audit historical snapshots before including either current-season roster-derived returning production or departure/competition features. Prior completed-season usage is a simpler initial target, with its own attribution and horizon checks; see the [usage-feature draft](regular_season_rate_usage.md). [CFBD players](https://api.collegefootballdata.com/api/players), [availability and revision notes](https://api.collegefootballdata.com/data-availability)
+CFBD documents player usage and returning-production endpoints. The latter is described as a forward-looking preseason dataset, but a historical year in today's response does not establish its exact August 1 vintage. Audit historical snapshots before including either current-season roster-derived returning production or departure/competition features. Prior completed-season usage is a simpler initial target, with its own attribution and horizon checks; see the [workload-share ablation](regular_season_rate_usage.md) (run; not adopted). [CFBD players](https://api.collegefootballdata.com/api/players), [availability and revision notes](https://api.collegefootballdata.com/data-availability)
 
 Howard is a useful cutoff test: Ohio State's official starter announcement was published **August 16, 2024**, describing the decision made Thursday. That is after our cutoff. Laub's earlier expectation could be eligible as archived analyst evidence; the later confirmed role could not. [Ohio State announcement](https://ohiostatebuckeyes.com/news/2024/8/16/football-will-howard-named-ohio-states-starting-quarterback)
 
@@ -104,7 +104,7 @@ Constraints before use:
 - **Coverage.** Confirm PFF's historical FBS coverage reaches the slots we need (2011 onward for same-school pretraining). Masked earlier seasons would make the pretraining inputs uneven.
 - **Identity.** Build a PFF-to-CFBD player crosswalk. Ambiguous matches stay unknown.
 - **Horizon.** Restrict to completed CFBD `seasonType=regular` games so snaps match the existing numerators.
-- **Versioning.** Snap features need a new dataset version and the same added-information ablation as the [usage-feature draft](regular_season_rate_usage.md).
+- **Versioning.** Snap features need a new dataset version and the same added-information ablation as the [workload-share ablation](regular_season_rate_usage.md), which was run and not adopted.
 
 Run the cheaper workload-share ablation first. Pursue PFF if workload share helps, or if exposure remains the largest unexplained error.
 
