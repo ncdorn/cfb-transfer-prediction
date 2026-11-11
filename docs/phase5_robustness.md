@@ -48,8 +48,9 @@ Within each variant, select the lowest mean normalized yards MAE across seeds an
 | Pretrained player-only GRU | 0.6305 | **0.6318** |
 | Pretrained destination-aware GRU | 0.6384 | 0.6467 |
 | Persistence | 0.7168 | 0.7120 |
+| Constant position median (post hoc) | 0.6978 | 0.6976 |
 
-Scores average seed errors, not predictions from an ensemble. All model comparisons within an experiment share evaluation rows and scales. Purging refits the scales, so changes between the two columns combine changes in fitting and normalization; they are not direct estimates of the effect of athlete removal.
+Scores average seed errors, not predictions from an ensemble. The constant position median was added post hoc on November 10, 2026 (`scripts/constant_median_baseline.py`). It predicts each position's transfer-training median (purged training in the purged column, scored on purged scales like persistence). It beats persistence on the equal-year mean in both columns, though only through 2024; persistence is better in 2023 (0.6849 vs 0.7006 main, 0.6784 vs 0.6998 purged). The development champion is 10.4% below it. All model comparisons within an experiment share evaluation rows and scales. Purging refits the scales, so changes between the two columns combine changes in fitting and normalization; they are not direct estimates of the effect of athlete removal.
 
 The selected scratch player-only GRU improves on persistence by -0.0912 (athlete interval [-0.1286, -0.0557]; destination interval [-0.1243, -0.0598]). Its sequence-versus-matched-MLP difference is -0.0185 (athlete [-0.0274, -0.0093]; destination [-0.0280, -0.0094]). Destination context changes its score by +0.0070, with both intervals including zero. Pretrained-minus-scratch player-only GRU is +0.0049, also with both intervals including zero after optimizer selection.
 

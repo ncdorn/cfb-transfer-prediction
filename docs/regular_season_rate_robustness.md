@@ -86,21 +86,23 @@ Reversing the three calendar tokens at inference, on 188/223 rate pairs with at 
 
 S on each slice (2023 / 2024), shown only when every position has a rate pair in that slice. Counts are rate pairs. All slice results are in `report.json`.
 
-| Slice | Pairs | Persistence | Ridge h3 dest. | Boosted tree h3 dest. | GRU pretrained dest. | GRU totals dest. |
-| --- | --- | --- | --- | --- | --- | --- |
-| All | 262 / 334 | 0.856 / 0.841 | 0.709 / 0.701 | 0.706 / 0.678 | 0.723 / 0.674 | 0.925 / 0.811 |
-| Complete input | 156 / 222 | 0.852 / 0.869 | 0.735 / 0.745 | 0.752 / 0.751 | 0.759 / 0.729 | 0.817 / 0.828 |
-| No history | 30 / 53 | 0.816 / 0.802 | 0.655 / 0.575 | 0.467 / 0.419 | 0.510 / 0.441 | 1.605 / 0.760 |
-| One season | 44 / 58 | 0.760 / 0.814 | 0.660 / 0.695 | 0.764 / 0.705 | 0.705 / 0.694 | 0.911 / 0.802 |
-| Two+ seasons | 188 / 223 | 0.897 / 0.870 | 0.736 / 0.736 | 0.731 / 0.741 | 0.759 / 0.731 | 0.827 / 0.828 |
-| Tier: game level | 129 / 130 | 0.859 / 0.797 | 0.680 / 0.662 | 0.694 / 0.639 | 0.687 / 0.635 | 0.856 / 0.817 |
-| Tier: season − verified postseason | 80 / 139 | 0.846 / 0.900 | 0.769 / 0.770 | 0.761 / 0.764 | 0.764 / 0.768 | 0.992 / 0.854 |
-| Tier: season, no postseason | 53 / 65 | 0.847 / 0.809 | 0.692 / 0.650 | 0.649 / 0.590 | 0.741 / 0.575 | 0.979 / 0.727 |
-| GP 1–3 | 28 / 35 | 0.612 / — | 0.611 / — | 0.583 / — | 0.566 / — | 0.960 / — |
-| GP 4–6 | 34 / 56 | 0.942 / 0.740 | 0.760 / 0.696 | 0.774 / 0.604 | 0.808 / 0.687 | 1.141 / 0.881 |
-| GP 7+ | 200 / 243 | 0.864 / 0.849 | 0.708 / 0.694 | 0.707 / 0.697 | 0.730 / 0.679 | 0.832 / 0.779 |
+| Slice | Pairs | Persistence | Constant median (post hoc) | Ridge h3 dest. | Boosted tree h3 dest. | GRU pretrained dest. | GRU totals dest. |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| All | 262 / 334 | 0.856 / 0.841 | 0.789 / 0.784 | 0.709 / 0.701 | 0.706 / 0.678 | 0.723 / 0.674 | 0.925 / 0.811 |
+| Complete input | 156 / 222 | 0.852 / 0.869 | 0.818 / 0.805 | 0.735 / 0.745 | 0.752 / 0.751 | 0.759 / 0.729 | 0.817 / 0.828 |
+| No history | 30 / 53 | 0.816 / 0.802 | 0.816 / 0.802 | 0.655 / 0.575 | 0.467 / 0.419 | 0.510 / 0.441 | 1.605 / 0.760 |
+| One season | 44 / 58 | 0.760 / 0.814 | 0.672 / 0.705 | 0.660 / 0.695 | 0.764 / 0.705 | 0.705 / 0.694 | 0.911 / 0.802 |
+| Two+ seasons | 188 / 223 | 0.897 / 0.870 | 0.831 / 0.807 | 0.736 / 0.736 | 0.731 / 0.741 | 0.759 / 0.731 | 0.827 / 0.828 |
+| Tier: game level | 129 / 130 | 0.859 / 0.797 | 0.725 / 0.740 | 0.680 / 0.662 | 0.694 / 0.639 | 0.687 / 0.635 | 0.856 / 0.817 |
+| Tier: season − verified postseason | 80 / 139 | 0.846 / 0.900 | 0.908 / 0.839 | 0.769 / 0.770 | 0.761 / 0.764 | 0.764 / 0.768 | 0.992 / 0.854 |
+| Tier: season, no postseason | 53 / 65 | 0.847 / 0.809 | 0.779 / 0.758 | 0.692 / 0.650 | 0.649 / 0.590 | 0.741 / 0.575 | 0.979 / 0.727 |
+| GP 1–3 | 28 / 35 | 0.612 / — | 0.551 / — | 0.611 / — | 0.583 / — | 0.566 / — | 0.960 / — |
+| GP 4–6 | 34 / 56 | 0.942 / 0.740 | 0.768 / 0.691 | 0.760 / 0.696 | 0.774 / 0.604 | 0.808 / 0.687 | 1.141 / 0.881 |
+| GP 7+ | 200 / 243 | 0.864 / 0.849 | 0.818 / 0.793 | 0.708 / 0.694 | 0.707 / 0.697 | 0.730 / 0.679 | 0.832 / 0.779 |
 
 2024 GP 1–3 has no TE, so it has no S; its per-position errors are saved. Slice S values use the full-cohort scales and compare models within a slice, not slices with each other. Small cells (one 2023 RB with no history, one GP 1–3 RB) make some slice scores unstable. Realized GP only stratifies evaluation; it is never an input, and these slices do not establish any injury or experience effect.
+
+**Constant median (post hoc).** Added November 11, 2026, after R4; it is not part of the R4 contract and changes no selection. Each held-out player gets the transfer-training median rate for their position (see the [R3 table](regular_season_rate_development.md)). `scripts/constant_median_baseline.py` computes it with R4's slice definitions and fails unless its refitted persistence reproduces every persistence slice score above; it does. With no history, persistence falls back to the same medians, so the two match. Ridge, the boosted tree and GRU pretrained/destination beat the constant on 55 of 63 model slice-years. The eight exceptions are all in slices of 28–56 pairs: one season in 2023 (constant 0.672; boosted tree 0.764, GRU 0.705), GP 1–3 in 2023 (constant 0.551, better than all three), and GP 4–6 (2023 boosted tree and GRU; 2024 ridge). The GRU totals control beats the constant on only 5 of 21 slice-years.
 
 **Verified GP = 0:** none in 2023 and three in 2024 (no rate error). Seed-mean GP forecasts for these three are 13/11/7 games for persistence, 8.9/10.2/1.9 for the boosted tree and 9.0/10.8/2.9 for GRU pretrained/destination.
 
@@ -142,6 +144,36 @@ The new models are better for QBs and worse for RBs in both years; WR and TE are
 - **Neither space alone is the right yardstick.** Each comparison penalizes the forecast that had to be converted. The defensible claim is narrow: the rate benchmark changes which models win (boosted trees and pretrained encoders), but it does not establish a better season-total forecast than the original neural champion.
 
 **Oracle diagnostics (realized GP, not forecasts).** Original totals divided by realized GP score S 1.24 / 1.33 for the original champion and 1.42 / 1.58 for persistence. Smoothed totals divided by low realized GP blow up. New rates × realized GP give normalized yards of 0.515 / 0.501 (boosted tree) and 0.533 / 0.492 (GRU pretrained/destination), on rows with GP labels. That shows how much of the totals error is exposure. Neither direction is a preseason forecast or evidence of improvement.
+
+### Post hoc: totals error by realized games played
+
+Added November 10, 2026, after R4. Under the later [endpoint decision](regular_season_rate_plan.md#r5-freeze-the-revised-final-test-contract) (per-game rates only; totals shown as rate × 12), this is historical context, not an endpoint. It is **not part of the R4 contract**: no model was fit or retuned, and it does not change the selection record. It asks whether the rate models do better in totals space for players whose availability varied. It splits the normalized-yards comparison above by realized outcome GP, which only groups rows and is never an input. Buckets were declared before computing.
+
+```sh
+.venv/bin/python scripts/diagnose_rate_gp_strata.py
+```
+
+The script reuses R4's input checks (`load_inputs`, `original_forecasts`) and asserts that it reproduces R4's totals scores. Output (ignored) goes to `outputs/regular_season_rates/r4_gp_strata/report.json`.
+
+Δ is new × converter minus the original champion, in normalized yards; negative favors the new model. "Pooled" weights rows equally. "Balanced" keeps equal year/position cells, as R4 does. Intervals are 95% athlete cluster bootstraps. A balanced interval is withheld when fewer than 95% of draws contain every cell or a cell has one row.
+
+| Realized GP | Rows (2023 / 2024) | Converter GP / realized | Boosted tree Δ pooled | Balanced | GRU pretrained dest. Δ pooled | Balanced |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1–3 | 28 / 35 | 6.9 / 1.9 | −0.048 [−0.101, +0.005] | withheld¹ | −0.042 [−0.099, +0.013] | withheld¹ |
+| 4–6 | 34 / 56 | 7.7 / 4.7 | −0.086 [−0.140, −0.034] | −0.039 [−0.102, +0.023] | −0.084 [−0.135, −0.032] | −0.046 [−0.096, +0.004] |
+| 7–9 | 38 / 41 | 7.8 / 8.2 | −0.062 [−0.119, −0.001] | −0.042 [−0.113, +0.031] | −0.039 [−0.097, +0.018] | −0.015 [−0.088, +0.064] |
+| 10–14 | 162 / 202 | 8.9 / 11.6 | +0.054 [+0.026, +0.081] | +0.083 [+0.045, +0.117] | +0.051 [+0.026, +0.075] | +0.075 [+0.041, +0.106] |
+| Unknown | 80 / 122 | 7.9 / — | +0.021 [−0.013, +0.057] | +0.020 [−0.015, +0.058] | +0.019 [−0.009, +0.050] | +0.025 [−0.001, +0.056] |
+
+¹ One cell has a single row, and the balanced point estimate flips sign (+0.047 for the boosted tree). The three verified GP = 0 rows (2024) are too few to read; they are in the output.
+
+**Realized GP is tied to the outcome.** Low-GP rows have low realized totals, so any model that forecasts lower totals looks better in low-GP buckets and worse in full seasons, whatever its skill. The new models forecast lower than the original from 4 to 14 GP (balanced signed bias 0.443 vs 0.487 at 4–6, 0.198 vs 0.263 at 7–9, −0.463 vs −0.380 at 10–14 for the boosted tree). Persistence, which has no rate-target advantage, is the best balanced score at 4–6 GP (0.515, against 0.571 for the original and 0.524–0.532 for the new models) and on Unknown (0.583). The bucket pattern therefore cannot separate rate-target robustness from a level shift.
+
+- **Partial seasons (4–9 GP):** point estimates favor the new models. Pooled intervals exclude zero for both models at 4–6 GP and for the boosted tree at 7–9; every balanced interval includes zero.
+- **Full seasons (10–14 GP, 364 of 801 rows):** the original is better under both weightings. The same-family scratch GRU player model is also worse here (pooled +0.074 [+0.044, +0.105]).
+- **The converter barely separates availability.** Its mean forecast ranges only from 6.9 to 8.9 games across buckets and under-forecasts full-season players by about 2.8 games. One untested hypothesis: the original totals model learns production and availability jointly, and a rate times an independent GP forecast loses that link.
+
+This does not show that the rate target is robust to missed games. It does show that the GP forecast barely discriminates availability, which limits totals built from rates. It is post hoc on the development folds, excludes selection uncertainty, and is not evidence about injury or availability causes.
 
 ## Development selection record
 

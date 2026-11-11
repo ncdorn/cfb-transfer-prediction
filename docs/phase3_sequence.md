@@ -39,6 +39,7 @@ Scores average errors across seeds and then equally across positions and seasons
 | Model | 2023 | 2024 | Equal-year mean |
 | --- | ---: | ---: | ---: |
 | Persistence | 0.6849 | 0.7487 | 0.7168 |
+| Constant position median (post hoc; see [Phase 2](phase2_baselines.md#development-results)) | 0.7006 | 0.6951 | 0.6978 |
 | Three-season player-only MLP | 0.6654 | 0.6417 | 0.6536 |
 | Three-season destination-aware MLP | 0.6355 | 0.6590 | 0.6472 |
 | Player-only GRU, width 48 | 0.6368 | 0.6397 | **0.6382** |
