@@ -19,10 +19,10 @@ This is not a pre-registered test. labels-v3 was built after the v1 R3/R4 result
 - **Outputs.** All outputs (ignored) are in `outputs/regular_season_rates/rates_v2/`. `development/summary.md` and `r4/summary.md` have the full tables.
 - **Verification.** R3 verify reloaded 350 fits and 72 pretraining checkpoints and reproduced them exactly. R4 verify reproduced its 48 purged fits and the full report.
 
-**Compute.** `run_rates.py` reads both development and pilot hours from `prior_run`, but the latest ledger run (GP weighting, from commit `4d711c1` on the unmerged `r1-regular-season-participation` branch) records no pilot hours. So `outputs/regular_season_rates/rates_v2/prior_ledger.json` takes development hours from that run (0.663) and pilot hours from `pilot_r3` (0.0024). It records both sources' SHA-256.
+**Compute.** `run_rates.py` reads both development and pilot hours from `prior_run`, but the latest ledger run (GP weighting, from commit `4d711c1`, merged into main after this run) records no pilot hours. So `outputs/regular_season_rates/rates_v2/prior_ledger.json` takes development hours from that run (0.663) and pilot hours from `pilot_r3` (0.0024). It records both sources' SHA-256.
 - The pilot estimated 1.17 CPU hours with a 2× margin.
 - R3 used 0.127 hours and R4 used 0.045.
-- Cumulative development use is now **0.835 of 12 hours**. The new ledger tip is `outputs/regular_season_rates/rates_v2/r4/run.json`; the next development run should chain from it, not from gp_weighting. Like the other post-R3 runs, it records no pilot hours.
+- Cumulative development use after R4 was **0.835 of 12 hours**. This run's `outputs/regular_season_rates/rates_v2/r4/run.json` became the ledger tip; the [usage](regular_season_rate_usage.md) run chains from it. Like the other post-R3 runs, it records no pilot hours.
 
 The ledger file's note lists the chain as R3 → R4 → random split → GP weighting. It omits `outputs/phase3/random_split_80_20_diagnostic/run.json` (0.005 h), which sits between R4 and the rate random split. The hours are unaffected because each run records cumulative use. The note was left as written because both runs pin the file's hash.
 
