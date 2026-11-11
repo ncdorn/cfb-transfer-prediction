@@ -1,0 +1,25 @@
+{
+  "dataset_version": "regular-season-rates-v2",
+  "base_dataset_version": "retrospective-v1",
+  "base_dataset_dir": "data/processed/phase1",
+  "participation_version": "regular-season-participation-v3",
+  "participation_dir": "data/processed/regular_season_participation/labels-v3",
+  "participation_accepted_label_sha256": "2103b2126218743527615714a1791c6a9a1276fac3624aae040b766833dbf214",
+  "output_dir": "data/processed/regular_season_rates/rates-v2",
+  "reserved_outcome_years": [2025],
+  "development_folds": ["2023", "2024"],
+  "final_fold": "2025",
+  "games_max": 14,
+  "games_max_rule": "NCAA 12-game regular-season cap + Hawaii exemption + conference championship; fixed before every cutoff, never the realized outcome",
+  "history_slot_fields": ["count", "yards", "games_played", "count_per_game", "yards_per_game"],
+  "outcome_targets": ["count_per_game", "yards_per_game", "games_played"],
+  "scale_min_training_rate_pairs": 2,
+  "variants": {
+    "all_accepted": "every accepted regular-season GP label (primary)",
+    "excluding_numerator_disagreement": "accepted labels not flagged numerator_disagreement (sensitivity)"
+  },
+  "waived_participation_gates": {
+    "acceptance_rules_frozen_before_model_errors": "Waived by the user on 2026-11-11. labels-v3 source changes (WMT academic-year/sport-slug season paths, retried box scores, StatCrew tier) were made after R2-R4 model errors on rates-v1 were seen; they extend coverage and no labels-v2 accepted record is lost or changes GP. Results on rates-v2 are not pre-registered against rates-v1 errors.",
+    "statcrew_validation_met": "Waived by the user on 2026-11-11. The StatCrew tier failed its validation gate (11/12 exact, 12 < 200 compared), so its labels are statcrew_unvalidated and none are accepted; this gate guards a disabled tier."
+  }
+}

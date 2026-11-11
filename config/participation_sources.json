@@ -1,5 +1,5 @@
 {
-  "version": "official-participation-sources-v1",
+  "version": "official-participation-sources-v2",
   "note": "Official athletics domains keyed by CFBD school name. Domains are candidates until a probe confirms the season stats page names the same team; unlisted schools have no registered source.",
   "user_agent": "Mozilla/5.0 (compatible; cfb-participation-research/1.0)",
   "min_seconds_between_requests_per_domain": 1.5,
@@ -173,5 +173,14 @@
     "Virginia Tech",
     "Washington State"
   ],
-  "wmt_note": "These schools publish WMT Games stats: https://DOMAIN/sports/football/stats/season/YYYY embeds a season team ID read from https://wmt.games/proxy-api/teams/ID/season; game participation comes from https://wmt.games/proxy-api/games/GAME?view=full."
+  "wmt_note": "These schools publish WMT Games stats: https://DOMAIN/sports/football/stats/season/YYYY embeds a season team ID read from https://wmt.games/proxy-api/teams/ID/season; game participation comes from https://wmt.games/proxy-api/games/GAME?view=full.",
+  "wmt_season_paths": [
+    "stats/season/{season}",
+    "stats/season/{season}-{next2}/"
+  ],
+  "wmt_sport_slugs": {
+    "LSU": "fb",
+    "Georgia Tech": "m-footbl"
+  },
+  "wmt_paths_note": "labels-v3 (2026-11-10): some WMT sites label seasons by academic year (/stats/season/2015-16/) or use another sport slug. Candidates are tried in order and used only when the embedded team's WMT academicYear equals season + 1; with the default 'football' slug the first path is the labels-v2 URL (LSU and Georgia Tech, unavailable in labels-v2, use their own slug)."
 }

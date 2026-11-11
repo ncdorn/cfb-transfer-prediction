@@ -14,7 +14,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-RAW_DIR = Path("data/raw/regular_season_participation/official_v1")
+RAW_DIR = Path("data/raw/regular_season_participation/official_v2")  # labels-v3; official_v1 is the frozen labels-v2 cache
 NUXT = re.compile(r'<script type="application/json"[^>]*id="__NUXT_DATA__"[^>]*>(.*?)</script>', re.S)
 WRAPPERS = {"ShallowReactive", "Reactive", "Ref", "ShallowRef", "EmptyRef", "EmptyShallowRef"}
 _locks, _last, _guard = {}, {}, threading.Lock()

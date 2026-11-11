@@ -19,6 +19,7 @@ from urllib.parse import urljoin
 from urllib.robotparser import RobotFileParser
 
 import official_participation as op
+import statcrew_participation as sc
 
 SOURCES = Path("config/participation_sources.json")
 ACCEPTANCE = Path("config/participation_acceptance.json")
@@ -49,22 +50,51 @@ def season_url(domain, season, wmt=False):
     return f"https://{domain}/sports/football/stats/{'season/' if wmt else ''}{season}"
 
 
+def wmt_season_urls(school, season, cfg):
+    """Candidate WMT season pages in order; the first is the labels-v2 URL."""
+    domain = cfg["domains"][school]
+    slugs = [cfg.get("wmt_sport_slugs", {}).get(school, "football")]
+    return [f"https://{domain}/sports/{slug}/{template.format(season=season, next2=f'{(season + 1) % 100:02d}')}"
+            for slug in slugs for template in cfg.get("wmt_season_paths", ["stats/season/{season}"])]
+
+
+def schedule_url(domain, season):
+    return f"https://{domain}/sports/football/schedule/{season}"
+
+
 def wmt_data_url(team_id):
     return f"https://wmt.games/proxy-api/teams/{team_id}/season"
 
 
+def wmt_academic_year(text):
+    try:
+        return op.wmt_json(text)["team"]["academicYear"]
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
 def season_report(school, season, cfg, raw_dir, get=None):
-    """(source metadata list, raw text, parser kind) for a school/season, from cache or via `get`."""
+    """(source metadata list, raw text, parser kind) for a school/season, from cache or via `get`.
+
+    WMT candidates are tried in order; one is used only when its page embeds a unique season team ID whose
+    data reports academic year season + 1. Otherwise the first candidate's response is returned (unavailable).
+    """
     domain, wmt = cfg["domains"][school], school in cfg.get("wmt_schools", [])
     load = get or (lambda url: load_page(url, cfg, raw_dir))
-    meta, html = load(season_url(domain, season, wmt))
-    if not wmt or meta is None or html is None:
+    if not wmt:
+        meta, html = load(season_url(domain, season))
         return [meta], html, "sidearm"
-    team_id = op.wmt_season_id(html)
-    if team_id is None:
-        return [meta], None, "wmt"
-    data_meta, text = load(wmt_data_url(team_id))
-    return [meta, data_meta], text, "wmt"
+    first = None
+    for url in wmt_season_urls(school, season, cfg):
+        meta, html = load(url)
+        first = first or [meta]
+        team_id = op.wmt_season_id(html) if html else None
+        if team_id is None:
+            continue
+        data_meta, text = load(wmt_data_url(team_id))
+        if text is not None and wmt_academic_year(text) == season + 1:
+            return [meta, data_meta], text, "wmt"
+    return first, None, "wmt"
 
 
 def load_page(url, cfg, raw_dir, fetch=False):
@@ -256,12 +286,18 @@ def collect(args):
         if not robots.allowed(url):
             log["robots_disallowed"] += 1
             return None, None
-        meta, html = op.fetch(url, cfg["user_agent"], cfg["min_seconds_between_requests_per_domain"], args.raw_dir)
+        cached = op.raw_paths(url, args.raw_dir)[1]
+        retry = args.retry_errors and cached.exists() and json.loads(cached.read_text()).get("http_status") != 200
+        meta, html = op.fetch(url, cfg["user_agent"], cfg["min_seconds_between_requests_per_domain"], args.raw_dir,
+                              reuse=not retry)
         log[f"http_{meta.get('http_status')}"] += 1
         return meta, html
 
     def domain_job(domain):
         for row in sorted(groups[domain], key=lambda r: r["season"]):
+            if args.stage == "statcrew":
+                statcrew_job(domain, row)
+                continue
             _, html, kind = season_report(row["school"], row["season"], cfg, args.raw_dir, get)
             if args.stage == "seasons" or not html:
                 continue
@@ -275,6 +311,22 @@ def collect(args):
             for game in games:
                 if wanted(game) and game["boxscore_url"]:
                     get(urljoin(f"https://{domain}/", game["boxscore_url"]))
+
+    def statcrew_job(domain, row):
+        """Seasons without an official season report: schedule page, then each game's StatCrew report links."""
+        if row["school"] in cfg.get("wmt_schools", []):
+            return
+        _, html, kind = season_report(row["school"], row["season"], cfg, args.raw_dir)
+        if html and not args.include_reported and parse_any_season(html, kind) is not None:
+            return
+        _, page = get(schedule_url(domain, row["season"]))
+        games = sc.schedule_games(op.nuxt_state(page), row["season"]) if page else None
+        if not games:
+            log["statcrew_schedule_unparsed"] += 1
+            return
+        for game in games:
+            for link in game["links"]:
+                get(urljoin(f"https://{domain}/", link))
 
     with ThreadPoolExecutor(args.workers) as pool:
         list(pool.map(domain_job, sorted(groups)))
@@ -345,7 +397,7 @@ def school_season(row, cfg, raw_dir, schedule):
         summary["status"] = "no_registered_official_source"
         return summary, None, None
     metas, html, kind = season_report(row["school"], row["season"], cfg, raw_dir)
-    summary["season_url"] = season_url(domain, row["season"], kind == "wmt")
+    summary["season_url"] = metas[0]["url"] if metas[0] else season_url(domain, row["season"], kind == "wmt")
     if metas[0] is None or (kind == "wmt" and html is None and len(metas) == 2 and metas[1] is None):
         summary["status"] = "season_report_not_collected"
         return summary, None, None
@@ -353,6 +405,10 @@ def school_season(row, cfg, raw_dir, schedule):
                                                         "sha256", "error")} for m in metas if m]
     official = parse_any_season(html, kind) if html else None
     summary["platform"] = official.get("platform", kind) if official and "error" not in official else kind
+    if official is None and kind == "sidearm" and html:
+        found = statcrew_school_season(row, cfg, raw_dir, schedule, summary)
+        if found:
+            return found
     if not official or "error" in official:
         summary["status"] = "season_report_unparsed" if official else "season_report_unavailable"
         summary["problems"] = [official["error"]] if official else []
@@ -409,6 +465,213 @@ def school_season(row, cfg, raw_dir, schedule):
                    status="scope_unresolved" if problems else "horizon_accepted")
     return summary, {"official": official, "games": games, "regular": regular, "excluded": excluded,
                      "boxes": boxes}, problems
+
+
+# ---------------------------------------------------------------- StatCrew game reports (labels-v3)
+
+def name_parts(name):
+    """Possible (given, surname) splits of 'Last, First' or 'First [Middle] Last', suffixes stripped."""
+    name = name.strip().strip(",")
+    if "," in name:
+        last, first = name.split(",", 1)
+        return [(name_key(first, True), name_key(last, True))]
+    words = name.split()
+    return [(name_key(" ".join(words[:k]), True), name_key(" ".join(words[k:]), True)) for k in range(1, len(words))] \
+        or [("", name_key(name, True))]
+
+
+def given_compatible(official, cfbd):
+    """Official given name (possibly an initial, truncated, or dropped from a long surname) vs a CFBD first name."""
+    if not official:
+        return True  # surname-only entry ('1Q-Bortenschlager'); identity still needs uniform corroboration
+    if not cfbd:
+        return False
+    if len(official) <= 2:
+        return cfbd.startswith(official) or cfbd[0] == official[0]
+    return cfbd.startswith(official) or official.startswith(cfbd)
+
+
+def statcrew_compatible(name, first, last):
+    return any(l == name_key(last, True) and given_compatible(g, name_key(first, True)) for g, l in name_parts(name))
+
+
+def statcrew_same_row(a, b):
+    """Two raw names in one StatCrew report denoting the same athlete (stat table vs participation list)."""
+    return name_key(a) == name_key(b) or any(la == lb and (given_compatible(ga, gb) or given_compatible(gb, ga))
+                                             for ga, la in name_parts(a) for gb, lb in name_parts(b))
+
+
+def statcrew_side(parsed, school, aliases):
+    """Our team's key in a parsed report: exact alias first, then unique prefix-compatible name."""
+    keys = aliases.get(school, set()) | {team_key(school)}
+    exact = [t for t in parsed["teams"] if team_key(t) in keys]
+    found = exact or [t for t in parsed["teams"] if same_opponent(t, school, aliases)]
+    return found[0] if len(found) == 1 else None
+
+
+def statcrew_school_season(row, cfg, raw_dir, schedule, summary):
+    """School/season without a season report: classify the official schedule and require a complete StatCrew
+    report (starters + participation + individual stats) for every regular-season game. None if no
+    schedule page or no StatCrew report was collected."""
+    domain, season, school = cfg["domains"][row["school"]], row["season"], row["school"]
+    meta, page = load_page(schedule_url(domain, season), cfg, raw_dir)
+    listed = sc.schedule_games(op.nuxt_state(page), season) if page else None
+    if not listed:
+        return None
+    aliases, reports, errors, problems = team_aliases(season), {}, {}, []
+    for index, game in enumerate(listed):
+        for link in game["links"]:
+            url = urljoin(f"https://{domain}/", link)
+            box_meta, html = load_page(url, cfg, raw_dir)
+            if not html:
+                continue
+            try:
+                parsed = sc.parse_game(html)
+            except ValueError as exc:
+                errors[index] = f"StatCrew report {game['date']} unparsed: {exc}"
+                continue
+            if parsed:
+                reports[index] = (parsed, {k: box_meta.get(k) for k in ("url", "retrieved_at", "sha256")})
+                break
+    if not reports:
+        if not errors:
+            return None
+        summary.update(platform="statcrew", problems=sorted(errors.values()), status="season_report_unparsed")
+        return summary, None, None
+    official = {"games": [{"date": "/".join([g["date"][5:7], g["date"][8:10], g["date"][:4]]), "opponent": g["opponent"] or "",
+                           "is_at_home": None, "result": g["result"], "score": g["score"],
+                           "boxscore_url": reports[i][1]["url"] if i in reports else None}
+                          for i, g in enumerate(listed)]}
+    games, scope = classify(school, season, official, schedule, aliases)
+    problems += scope
+    boxes = {}
+    for game in games:
+        if game["kind"] != "regular":
+            continue
+        if game["index"] not in reports:
+            problems.append(errors.get(game["index"], f"regular game {game['date']} lacks a parsed StatCrew report"))
+            continue
+        parsed = reports[game["index"]][0]
+        side = statcrew_side(parsed, school, aliases)
+        if side is None:
+            problems.append(f"StatCrew report {game['date']}: no unique side for {school}")
+            continue
+        other = [t for t in parsed["teams"] if t != side][0]
+        if parsed["date"] != listed[game["index"]]["date"] or not same_opponent(other, game["opponent"], aliases):
+            problems.append(f"StatCrew report {game['date']}: date {parsed['date']} or opponent {other!r} mismatch")
+            continue
+        team = parsed["teams"][side]
+        if team["starters"] < 20:
+            problems.append(f"StatCrew report {game['date']}: {team['starters']} starters listed (< 20)")
+            continue
+        # Integrity: every athlete with a stat line must be on the participation list (lossy lists fail).
+        missing = [n for cat in team["stats"].values() for n in cat if name_key(n) not in ("team", "tm")
+                   and not any(statcrew_same_row(n, p["name"]) for p in team["players"])]
+        if missing:
+            problems.append(f"StatCrew report {game['date']}: stat lines absent from participation {missing[:3]}")
+            continue
+        boxes[game["index"]] = team
+    regular = [g for g in games if g["kind"] == "regular"]
+    excluded = [g for g in games if g["kind"] == "postseason"]
+    summary.update(platform="statcrew", official_team=school, record=None, pdf=None,
+                   games=[{k: g[k] for k in ("date", "opponent", "result", "score", "boxscore_url", "cfbd_id", "kind")}
+                          | {"box_source": reports[g["index"]][1] if g["index"] in reports else None} for g in games],
+                   schedule_source={k: meta.get(k) for k in ("url", "retrieved_at", "sha256")},
+                   accepted_game_ids=[g["cfbd_id"] for g in regular],
+                   excluded_postseason_game_ids=[g["cfbd_id"] for g in excluded],
+                   official_players=None, problems=problems, season_table_horizon_verified=False,
+                   status="scope_unresolved" if problems else "horizon_accepted")
+    return summary, {"statcrew": True, "games": games, "regular": regular, "excluded": excluded,
+                     "boxes": boxes}, problems
+
+
+def statcrew_label(out, record, ctx, roster, acceptance):
+    """Game-level GP from StatCrew lists for one CFBD player (updates out). Identity: an entry is the
+    athlete when its name is compatible and it is an exact full-name match or carries the athlete's
+    jersey (CFBD roster, or the uniform on the athlete's exact-name entries), and no other roster player
+    satisfies the same rule. GP=0 is never accepted (no season roster table)."""
+    me = roster.get(record["player_id"])
+    if me is None or not me["lastName"]:
+        out["label_status"] = "statcrew_identity_unavailable"
+        return
+    others = [r for pid, r in roster.items() if pid != record["player_id"] and r["lastName"]]
+    keys = lambda names: {name_key(n) for n in names} | {name_key(n, True) for n in names}
+    full = {id(r): keys([f"{r['firstName'] or ''} {r['lastName']}"]) for r in others}
+    full[id(me)] = keys(record["original_names"])
+    exact = lambda p, r=me: name_key(p["name"]) in full[id(r)] or name_key(p["name"], True) in full[id(r)]
+    # Letter-suffixed codes ('7A', '1Q') distinguish shared or unassigned numbers; only plain numbers can be
+    # compared with the CFBD jersey.
+    plain = lambda p: p["uniform"] if p["uniform"].isdigit() else None
+    compatible = lambda n, r: statcrew_compatible(n, r["firstName"] or "", r["lastName"])
+    only_mine = lambda n: compatible(n, me) and not any(compatible(n, r) for r in others)
+    lists = [ctx["boxes"][g["index"]] for g in ctx["regular"]]
+    own = {p["uniform"] for t in lists for p in t["players"] if exact(p)}
+
+    def claims(p, r, extra=frozenset()):
+        if not compatible(p["name"], r):
+            return False
+        return exact(p, r) or (r["jersey"] is not None and plain(p) == str(r["jersey"])) or p["uniform"] in extra
+
+    hits, unassigned, ambiguous = [], [], False
+    for team in lists:
+        mine = [p for p in team["players"] if claims(p, me, own)]
+        mine = [p for p in mine if not any(claims(p, r) for r in others)]
+        # Unclaimed entries that may be this athlete: a name compatible only with them, or their surname with
+        # their jersey or own uniform (nickname vs legal given name). Either makes the record unknown.
+        surname = name_key(me["lastName"], True)
+        numbers = own | ({str(me["jersey"])} if me["jersey"] is not None else set())
+        loose = [p for p in team["players"] if p not in mine and (only_mine(p["name"]) or (
+            p["uniform"] in numbers and any(l == surname for _, l in name_parts(p["name"]))))]
+        ambiguous |= len(mine) > 1
+        hits.append(mine[0] if len(mine) == 1 else None)
+        unassigned += loose
+    gp = sum(h is not None for h in hits)
+    out["identity"] = {"method": "statcrew_game_lists", "official_names": sorted({h["name"] for h in hits if h}),
+                       "official_uniforms": sorted({h["uniform"] for h in hits if h}), "cfbd_jersey": me["jersey"],
+                       "exact_name": all(exact(h) for h in hits if h)}  # gates the relaxed numerator rule
+    out["evidence"] = {"game_level_gp": gp, "game_level_appearances": [g["cfbd_id"] for g, h in zip(ctx["regular"], hits) if h],
+                       "unassigned_compatible_entries": [[p["name"], p["uniform"]] for p in unassigned]}
+    if ambiguous:
+        out["label_status"] = "identity_ambiguous"
+        return
+    if unassigned:
+        out["label_status"] = "statcrew_possible_unlinked_appearance"
+        return
+    if gp == 0:
+        out["label_status"] = "statcrew_no_appearance"  # absence from game lists is unknown, never zero
+        return
+    checks = []
+    for use in record["uses"]:
+        if not all(use["observed_mask"]):
+            continue
+        category, total, ok = CATEGORY[use["position"]], [0, 0], True
+        for team, hit in zip(lists, hits):
+            rows = [v for n, v in team["stats"][category].items()
+                    if (statcrew_same_row(n, hit["name"]) if hit else only_mine(n))]
+            if len(rows) > 1 or (rows and not hit):
+                ok = False  # ambiguous stat line, or production in a game where the athlete was not found
+            elif rows:
+                total = [total[0] + rows[0][0], total[1] + rows[0][1]]
+        tol = acceptance["identity"]["numerator_tolerance"]
+        agrees = ok and abs(total[0] - use["values"][0]) <= tol["count"] and abs(total[1] - use["values"][1]) <= tol["yards"]
+        checks.append({"position": use["position"], "cfbd": use["values"], "official": total if ok else None,
+                       "agrees": agrees if ok else None})
+    out["numerator_check"] = checks
+    if any(c["official"] is None for c in checks):
+        out["label_status"] = "identity_or_numerator_contradicted"
+        return
+    relax = acceptance["identity"]["numerator_disagreement_acceptance"]
+    disagreeing = [c for c in checks if c["agrees"] is False]
+    if disagreeing:
+        worst = max(relative_disagreement(c, relax["floors"]) for c in disagreeing)
+        out["numerator_disagreement"] = {"max_relative": round(worst, 4),
+                                         "accepted": worst <= relax["max_relative"] and out["identity"]["exact_name"]}
+        if not out["numerator_disagreement"]["accepted"]:
+            out["label_status"] = "identity_or_numerator_contradicted"
+            out["rejected_claims"].append({"tier": "statcrew_game_level", "gp": gp,
+                                           "reason": "StatCrew regular-season production disagrees with CFBD"})
+            return
+    out.update(games_played=gp, games_observed=True, verification_tier="statcrew_game_level", label_status="accepted")
 
 
 def player_evidence(rows, ctx, full_boxes):
@@ -523,6 +786,10 @@ def build(args):
         summaries[key], contexts[key] = summary, ctx
     tol = acceptance["identity"]["numerator_tolerance"]
     jerseys = {season: cfbd_jerseys(season) for season in schedules}
+    rosters = defaultdict(dict)
+    for season in schedules:
+        for r in json.loads((CFBD / f"roster_{season}.json").read_text())["records"]:
+            rosters[(season, r["team"])][str(r["id"])] = r
     labels = []
     for record in inventory:
         key = (record["school"], record["season"])
@@ -537,6 +804,10 @@ def build(args):
                    label_status=None)
         if summary["status"] != "horizon_accepted":
             out["label_status"] = summary["status"]
+            labels.append(out)
+            continue
+        if ctx.get("statcrew"):
+            statcrew_label(out, record, ctx, rosters[(record["season"], record["school"])], acceptance)
             labels.append(out)
             continue
         names = {name_key(n) for n in record["original_names"]}
@@ -614,12 +885,61 @@ def build(args):
         decide_gp(out, evidence, summary, bool(ctx["excluded"]), acceptance,
                   produced=reports_production(record["uses"], checks))
         labels.append(out)
-    return acceptance, summaries, labels, sampled
+    check = statcrew_validation(seasons_rows, summaries, labels, cfg, args.raw_dir, schedules, rosters, acceptance)
+    rule = acceptance["statcrew"]
+    check["gate_met"] = check["compared"] >= rule["minimum_compared"] and \
+        check["exact_agreement_rate"] is not None and check["exact_agreement_rate"] >= rule["required_exact_agreement"]
+    if not check["gate_met"]:
+        for label in labels:
+            if label["verification_tier"] == "statcrew_game_level":
+                label["rejected_claims"].append({"tier": "statcrew_game_level", "gp": label["games_played"],
+                                                 "reason": "StatCrew validation gate not met"})
+                label.update(games_played=None, games_observed=False, verification_tier="unknown",
+                             label_status="statcrew_unvalidated")
+    return acceptance, summaries, labels, sampled, check
+
+
+def statcrew_validation(seasons_rows, summaries, labels, cfg, raw_dir, schedules, rosters, acceptance):
+    """StatCrew game-level GP vs accepted official-report labels where both sources exist (never a label)."""
+    by_key = defaultdict(list)
+    for label in labels:
+        if label["label_status"] == "accepted" and label["verification_tier"] != "statcrew_game_level":
+            by_key[(label["school"], label["season"])].append(label)
+    pairs, seasons, scope_mismatch = [], [], []
+    for row in seasons_rows:
+        key = (row["school"], row["season"])
+        if summaries[key]["status"] != "horizon_accepted" or summaries[key].get("platform") == "statcrew" \
+                or not by_key[key] or row["school"] in cfg.get("wmt_schools", []):
+            continue
+        found = statcrew_school_season(row, cfg, raw_dir, schedules[row["season"]], {})
+        if not found or found[0]["status"] != "horizon_accepted":
+            continue
+        if sorted(found[0]["accepted_game_ids"]) != sorted(summaries[key]["accepted_game_ids"]):
+            scope_mismatch.append(key)
+            continue
+        seasons.append(key)
+        for label in by_key[key]:
+            out = {"games_played": None, "rejected_claims": [], "numerator_disagreement": None, "label_status": None}
+            statcrew_label(out, label, found[1], rosters[(row["season"], row["school"])], acceptance)
+            pairs.append((label, out))
+    compared = [(l, o) for l, o in pairs if o["label_status"] == "accepted"]
+    exact = [(l, o) for l, o in compared if l["games_played"] == o["games_played"]]
+    return {"school_seasons": len(seasons), "scope_mismatch": [list(k) for k in scope_mismatch],
+            "official_labels": len(pairs), "statcrew_status": dict(Counter(o["label_status"] for _, o in pairs)),
+            "compared": len(compared), "exact_agreement": len(exact),
+            "exact_agreement_rate": len(exact) / len(compared) if compared else None,
+            "by_official_tier": {t: {"compared": sum(l["verification_tier"] == t for l, _ in compared),
+                                     "exact": sum(l["verification_tier"] == t for l, _ in exact)}
+                                 for t in sorted({l["verification_tier"] for l, _ in compared})},
+            "disagreements": [{"player_id": l["player_id"], "school": l["school"], "season": l["season"],
+                               "official_gp": l["games_played"], "official_tier": l["verification_tier"],
+                               "statcrew_gp": o["games_played"], "statcrew_names": o["identity"]["official_names"]}
+                              for l, o in compared if l["games_played"] != o["games_played"]]}
 
 
 def select_validation(args):
     """Frozen stratified sample over collected school/seasons whose horizon is accepted."""
-    acceptance, summaries, labels, _ = build(args)
+    acceptance, summaries, labels, _, _ = build(args)
     rule = acceptance["validation"]
     seed = rule["seed"]
     strata = defaultdict(list)
@@ -668,13 +988,16 @@ def select_validation(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("collect", "select-validation", "build"))
-    parser.add_argument("--stage", choices=("seasons", "postseason", "game_level"), default="seasons")
+    parser.add_argument("--stage", choices=("seasons", "postseason", "game_level", "statcrew"), default="seasons")
+    parser.add_argument("--include-reported", action="store_true",
+                        help="statcrew stage: also collect seasons that have a season report (validation)")
     parser.add_argument("--inventory-dir", type=Path, default=INVENTORY)
     parser.add_argument("--raw-dir", type=Path, default=op.RAW_DIR)
-    parser.add_argument("--output-dir", type=Path, default=Path("data/processed/regular_season_participation/labels-v2"))
+    parser.add_argument("--output-dir", type=Path, default=Path("data/processed/regular_season_participation/labels-v3"))
     parser.add_argument("--schools", nargs="*")
     parser.add_argument("--seasons", nargs="*", type=int)
     parser.add_argument("--workers", type=int, default=24)
+    parser.add_argument("--retry-errors", action="store_true", help="refetch cached non-200 responses")
     args = parser.parse_args()
     if args.command == "collect":
         collect(args)
