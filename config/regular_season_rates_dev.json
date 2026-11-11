@@ -1,0 +1,99 @@
+{
+  "contract_version": "regular-season-rates-dev-v1",
+  "dataset_version": "regular-season-rates-v1",
+  "dataset_dir": "data/processed/regular_season_rates/rates-v1",
+  "budget_contract": "config/phase1.json",
+  "prior_run": "outputs/rate_outputs/development/run.json",
+  "development_years": [2023, 2024],
+  "seeds": [0, 1, 2],
+  "device": "cpu",
+  "cpu_threads": 1,
+  "label_variant": "all_accepted",
+  "sensitivity_variants": ["excluding_numerator_disagreement"],
+  "games_max": 14,
+  "loss": {
+    "type": "masked_huber",
+    "delta": 1.0,
+    "target_weights": [0.5, 0.5, 0.1],
+    "reduction": "per-target mean over observed rows in the batch, weighted sum; targets absent from a batch contribute zero",
+    "supervised_rows": "rows with an accepted GP label; the totals control uses the same rows"
+  },
+  "transforms": {
+    "neural_history_and_targets": "position-wise moments on the permitted same-school pretraining corpus, shared by matched scratch/pretrained models",
+    "neural_destination": "moments on transfer training",
+    "tabular_history_destination_targets": "moments on transfer training",
+    "games_target": "log1p(G), then position-standardized",
+    "games_inverse": "expm1, clipped to [0, games_max]",
+    "rate_inverse": "count/G clipped at zero; yards/G unclipped",
+    "refit": "every nested split, pretraining boundary and athlete purge refits its own transforms"
+  },
+  "early_stopping_patience": 20,
+  "pilot_epochs": 5,
+  "bootstrap_repetitions": 1000,
+  "selection": {
+    "score": "S_v = mean over QB/RB/WR/TE and count/G, yards/G of MAE / transfer-training rate scale on the frozen complete-rate-pair cohort; S = mean(S_2023, S_2024) of seed-mean scores",
+    "rates_only": true,
+    "sensitivity_variant": "excluding_numerator_disagreement drops flagged rows from rate-pair scoring cohorts and evaluation scales only; training rows, features and GP labels are unchanged",
+    "configuration_tie_break": "candidate order",
+    "duration": "inner fit on internal transfer train with early stopping on internal transfer validation (rate score, internal scales); refit on transfer train for the selected epoch",
+    "pretraining_duration": "early stopping on the pretraining duration-validation season (rate score, duration-train scales); refit on the full permitted corpus for that epoch"
+  },
+  "persistence": {
+    "rates": "most recent history slot with that rate observed; otherwise the transfer-training position median of complete rate pairs",
+    "games": "most recent history slot with verified GP; otherwise the transfer-training position median of GP labels"
+  },
+  "tabular": {
+    "history_lengths": [1, 3],
+    "destination_context": [false, true],
+    "ridge": [{"alpha": 1.0}, {"alpha": 10.0}, {"alpha": 100.0}],
+    "boosted_tree": [
+      {"max_leaf_nodes": 3, "l2_regularization": 10.0},
+      {"max_leaf_nodes": 7, "l2_regularization": 10.0},
+      {"max_leaf_nodes": 15, "l2_regularization": 10.0}
+    ],
+    "tree_max_iterations": 200,
+    "targets": "count/G, yards/G and log1p GP, position-standardized on transfer training; one regressor per target on its observed rows; inverse as for neural models",
+    "tree_duration": "per seed, boosted-tree iterations (1..tree_max_iterations) chosen by the internal-validation rate score over staged predictions, then refit on transfer training at that count",
+    "ridge_duration": "none; ridge is fitted on transfer training only",
+    "seeds": "boosted-tree random_state = seed; ridge is seed-invariant"
+  },
+  "neural": {
+    "mlp": [
+      {"hidden_size": 32, "learning_rate": 0.001, "weight_decay": 0.01},
+      {"hidden_size": 64, "learning_rate": 0.001, "weight_decay": 0.01},
+      {"hidden_size": 64, "learning_rate": 0.0003, "weight_decay": 0.01}
+    ],
+    "gru": [
+      {"hidden_size": 24, "learning_rate": 0.001, "weight_decay": 0.01},
+      {"hidden_size": 48, "learning_rate": 0.001, "weight_decay": 0.01},
+      {"hidden_size": 48, "learning_rate": 0.0003, "weight_decay": 0.01}
+    ],
+    "scratch_mlp_history_lengths": [1, 3],
+    "matrix_history_length": 3,
+    "destination_context": [false, true],
+    "pretraining": {
+      "families": ["mlp", "gru"],
+      "targets": "same-school regular-season rates and log1p GP under the identical label rules",
+      "transfer": "player encoder and missing-history weights only; fresh destination, fusion and heads, fresh optimizer, end-to-end fine-tuning"
+    },
+    "totals_control": {
+      "families": ["mlp", "gru"],
+      "initialization": "scratch",
+      "history_length": 3,
+      "destination_context": [false, true],
+      "outputs": "regular-season count, yards and log1p GP; rates = totals / shared converter GP"
+    }
+  },
+  "games_converter": {
+    "use": "every totals-to-rate conversion (R3 totals control, R4 original forecasts)",
+    "model": "ridge on log(G)",
+    "alphas": [1.0, 10.0, 100.0],
+    "fit_rows": "transfer-training rows with verified G > 0",
+    "features": "three-season history and destination context, transfer-training moments",
+    "selection": "internal transfer validation MAE in raw games, then refit on transfer training",
+    "inverse": "exp, clipped to [1, games_max]",
+    "independence": "chosen only by its own GP error, never by which forecast it favors",
+    "report": "fraction of converter forecasts clipped at 1 and at games_max, per fold"
+  },
+  "comparison_order": ["persistence", "ridge", "boosted_tree", "mlp_scratch", "matrix", "totals_control"]
+}

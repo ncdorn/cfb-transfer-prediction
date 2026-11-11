@@ -1,6 +1,7 @@
 {
   "contract_version": "regular-season-rates-v1-plan",
-  "status": "planned_not_executable",
+  "status": "r4_complete_r5_pending",
+  "executable_configs": ["config/regular_season_rates_dataset.json", "config/regular_season_rates_dev.json", "config/regular_season_rates_r4.json"],
   "dataset_version": "regular-season-rates-v1",
   "base_dataset_version": "retrospective-v1",
   "prediction_cutoff": "August 1 00:00 UTC of outcome year",
@@ -49,6 +50,7 @@
     "targets": ["count_per_game", "yards_per_game"],
     "cohort": "frozen_complete_rate_pairs_shared_across_models",
     "scale": "population_std_of_complete_rate_pairs_in_transfer_training_partition",
+    "scale_min_training_rate_pairs": 2,
     "aggregation": "equal_years_mean_seed_errors",
     "secondary": ["raw_rate_mae_rmse_by_position", "games_mae", "regular_season_total_mae_rmse"],
     "bootstrap_groups": ["athlete", "destination"],
@@ -65,20 +67,20 @@
       "contract": "outputs/phase5/development/frozen_contract.json",
       "preserve_original_artifacts": true,
       "rate_conversion": "original_regular_season_total_divided_by_shared_predicted_regular_season_games",
-      "conversion_zero_games": "undefined_fail_comparison_until_policy_frozen",
+      "conversion_zero_games": "not_reachable_shared_positive_converter_clipped_to_1_and_games_max",
       "realized_games_allowed_for_forecast_conversion": false,
       "comparison_order": "after_rate_model_and_pretraining_reevaluation",
       "cohort": "paired_common_regular_season_labels_and_archived_predictions"
     }
   },
   "gates": {
-    "source_review_and_game_classification_frozen": false,
-    "coverage_acceptance_rules_frozen_before_model_errors": false,
-    "participation_audit_passed": false,
-    "dataset_and_fold_manifests_frozen": false,
-    "executable_training_configs_frozen": false,
-    "development_comparisons_completed": false,
-    "original_forecast_comparison_completed": false,
+    "source_review_and_game_classification_frozen": true,
+    "coverage_acceptance_rules_frozen_before_model_errors": true,
+    "participation_audit_passed": true,
+    "dataset_and_fold_manifests_frozen": true,
+    "executable_training_configs_frozen": true,
+    "development_comparisons_completed": true,
+    "original_forecast_comparison_completed": true,
     "final_test_contract_frozen": false
   },
   "compute": {

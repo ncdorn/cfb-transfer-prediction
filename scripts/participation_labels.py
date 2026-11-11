@@ -460,6 +460,55 @@ def player_evidence(rows, ctx, full_boxes):
     return evidence
 
 
+def reports_production(uses, checks):
+    """Nonzero CFBD or official regular-season production for this player/school/season."""
+    return (any(m and v for u in uses for v, m in zip(u["values"], u["observed_mask"]))
+            or any(c["official"] and any(c["official"]) for c in checks or []))
+
+
+def decide_gp(out, evidence, summary, excluded, acceptance, produced):
+    """Choose the accepted GP tier or the unknown status for one matched player (updates out)."""
+    tier_gp = evidence["season_minus_postseason_gp"]
+    # An unaccepted season table on a verified horizon still cross-checks game-level counts (labels-v2).
+    check_gp = tier_gp if summary["season_table_horizon_verified"] else None
+    if summary["platform"] in acceptance["game_level_only_platforms"] or not summary["season_table_horizon_verified"]:
+        if tier_gp is not None:
+            out["rejected_claims"].append({"tier": "season_table", "gp": tier_gp,
+                                           "reason": "platform season tables failed validation; game level required"})
+        tier_gp = None
+    tier = "season_no_postseason" if not excluded else "season_minus_verified_postseason"
+    game_gp = evidence["game_level_gp"]
+    if game_gp is not None and tier_gp is not None and game_gp != tier_gp:
+        out["label_status"] = "validation_disagreement"
+        out["rejected_claims"] += [{"tier": tier, "gp": tier_gp}, {"tier": "game_level", "gp": game_gp}]
+    elif game_gp is not None and check_gp is not None and game_gp != check_gp:
+        out["label_status"] = "validation_disagreement"
+        out["rejected_claims"].append({"tier": "game_level", "gp": game_gp,
+                                       "reason": f"unaccepted season table on a verified horizon reports {check_gp}"})
+    elif game_gp == 0 and produced:
+        out["label_status"] = "zero_gp_contradicts_production"
+        out["rejected_claims"].append({"tier": "game_level", "gp": 0,
+                                       "reason": "nonzero regular-season production"})
+    elif game_gp is not None:
+        out.update(games_played=game_gp, games_observed=True, verification_tier="game_level",
+                   label_status="accepted")
+    elif tier_gp == 0:
+        out["label_status"] = "zero_gp_requires_game_level"
+        out["rejected_claims"].append({"tier": tier, "gp": 0, "reason": "zero GP accepted only at game level"})
+    elif tier_gp is not None:
+        out.update(games_played=tier_gp, games_observed=True, verification_tier=tier, label_status="accepted")
+    elif summary["platform"] in acceptance["game_level_only_platforms"]:
+        out["label_status"] = "platform_requires_game_level"
+    elif not summary["season_table_horizon_verified"]:
+        out["label_status"] = "season_horizon_unverified_requires_game_level"
+    elif "official_possible_split_rows" in evidence["problems"]:
+        out["label_status"] = "official_possible_split_rows_need_game_level"
+    else:
+        out["label_status"] = "evidence_incomplete"
+    if out["games_played"] == 0 and out["verification_tier"] != "game_level":
+        raise ValueError("Zero GP accepted without game-level evidence")
+
+
 def build(args):
     acceptance, cfg = json.loads(ACCEPTANCE.read_text()), json.loads(SOURCES.read_text())
     inventory = read_jsonl(args.inventory_dir / "participation_inventory.jsonl")
@@ -562,35 +611,8 @@ def build(args):
                                                "reason": "official regular-season production disagrees with CFBD"})
             labels.append(out)
             continue
-        tier_gp = evidence["season_minus_postseason_gp"]
-        if summary["platform"] in acceptance["game_level_only_platforms"] or not summary["season_table_horizon_verified"]:
-            if tier_gp is not None:
-                out["rejected_claims"].append({"tier": "season_table", "gp": tier_gp,
-                                               "reason": "platform season tables failed validation; game level required"})
-            tier_gp = None
-        tier = "season_no_postseason" if not ctx["excluded"] else "season_minus_verified_postseason"
-        game_gp = evidence["game_level_gp"]
-        if game_gp is not None and tier_gp is not None and game_gp != tier_gp:
-            out["label_status"] = "validation_disagreement"
-            out["rejected_claims"] += [{"tier": tier, "gp": tier_gp}, {"tier": "game_level", "gp": game_gp}]
-        elif game_gp is not None:
-            out.update(games_played=game_gp, games_observed=True, verification_tier="game_level",
-                       label_status="accepted")
-        elif tier_gp == 0:
-            out["label_status"] = "zero_gp_requires_game_level"
-            out["rejected_claims"].append({"tier": tier, "gp": 0, "reason": "zero GP accepted only at game level"})
-        elif tier_gp is not None:
-            out.update(games_played=tier_gp, games_observed=True, verification_tier=tier, label_status="accepted")
-        elif summary["platform"] in acceptance["game_level_only_platforms"]:
-            out["label_status"] = "platform_requires_game_level"
-        elif not summary["season_table_horizon_verified"]:
-            out["label_status"] = "season_horizon_unverified_requires_game_level"
-        elif "official_possible_split_rows" in evidence["problems"]:
-            out["label_status"] = "official_possible_split_rows_need_game_level"
-        else:
-            out["label_status"] = "evidence_incomplete"
-        if out["games_played"] == 0 and out["verification_tier"] != "game_level":
-            raise ValueError("Zero GP accepted without game-level evidence")
+        decide_gp(out, evidence, summary, bool(ctx["excluded"]), acceptance,
+                  produced=reports_production(record["uses"], checks))
         labels.append(out)
     return acceptance, summaries, labels, sampled
 
@@ -649,7 +671,7 @@ def main():
     parser.add_argument("--stage", choices=("seasons", "postseason", "game_level"), default="seasons")
     parser.add_argument("--inventory-dir", type=Path, default=INVENTORY)
     parser.add_argument("--raw-dir", type=Path, default=op.RAW_DIR)
-    parser.add_argument("--output-dir", type=Path, default=Path("data/processed/regular_season_participation/labels-v1"))
+    parser.add_argument("--output-dir", type=Path, default=Path("data/processed/regular_season_participation/labels-v2"))
     parser.add_argument("--schools", nargs="*")
     parser.add_argument("--seasons", nargs="*", type=int)
     parser.add_argument("--workers", type=int, default=24)

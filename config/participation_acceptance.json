@@ -1,5 +1,5 @@
 {
-  "version": "regular-season-participation-acceptance-v1",
+  "version": "regular-season-participation-acceptance-v2",
   "frozen_at": "2026-11-10",
   "frozen_before": "official participation collection beyond five feasibility probes and before any rate-model error",
   "horizon": {
@@ -46,7 +46,7 @@
       "flag": "accepted records keep numerator_disagreement for R2 sensitivity analysis"
     }
   },
-  "zero_gp": "accepted only from game_level evidence for a player matched to the official season roster; absence from a season participation table is unknown",
+  "zero_gp": "accepted only from game_level evidence for a player matched to the official season roster; absence from a season participation table is unknown; rejected when CFBD or official regular-season production is nonzero",
   "validation": {
     "unit": "school/season, reconstructed at game level from every accepted box score",
     "strata": {
@@ -126,6 +126,15 @@
       "evidence": "790 records failed the 1-count/5-yard numerator tolerance: 371 within 5%, 197 within 5-15%, 222 above 15% relative gap; 84 matched by surname/initial.",
       "changes": [
         "CFBD totals are kept as the numerator. A record whose official production disagrees with CFBD by at most a 15% relative gap and whose identity is a full-name match is accepted and flagged numerator_disagreement; larger gaps and surname/initial matches remain unknown."
+      ]
+    },
+    {
+      "date": "2026-11-10",
+      "stage": "R2 rate-dataset build review (labels-v2), before any rate-model training or error",
+      "evidence": "66 accepted game-level labels on WMT/classic Sidearm disagreed with the school's own horizon-verified season GP minus verified postseason (gaps 1-12 games); 14 were GP=0 at game level with nonzero regular-season production (e.g. FIU 2013: season GP 9, 5 receptions, 0 box appearances), so box participation lists can miss a player.",
+      "changes": [
+        "Game-level GP of zero is rejected (zero_gp_contradicts_production) when CFBD or official regular-season production is nonzero.",
+        "On every platform, a horizon-verified official season GP minus verified postseason that disagrees with the game-level count makes the record validation_disagreement (unknown); unaccepted season tables are still never used as the label."
       ]
     }
   ],

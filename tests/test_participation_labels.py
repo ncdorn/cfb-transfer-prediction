@@ -155,5 +155,34 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(pl.official_regular_totals([], [], "passing", official), ([0, 0], False))
 
 
+class GamesPlayedDecisionTests(unittest.TestCase):
+    ACCEPTANCE = {"game_level_only_platforms": ["wmt", "sidearm_classic"]}
+
+    def decide(self, game_gp, season_gp, platform="wmt", horizon=True, produced=False):
+        out = {"games_played": None, "verification_tier": "unknown", "label_status": None, "rejected_claims": []}
+        evidence = {"season_minus_postseason_gp": season_gp, "game_level_gp": game_gp, "problems": []}
+        summary = {"platform": platform, "season_table_horizon_verified": horizon}
+        pl.decide_gp(out, evidence, summary, False, self.ACCEPTANCE, produced)
+        return out
+
+    def test_zero_gp_with_production_is_rejected(self):
+        out = self.decide(0, None, produced=True)
+        self.assertEqual((out["label_status"], out["games_played"]), ("zero_gp_contradicts_production", None))
+        self.assertEqual(self.decide(0, None)["games_played"], 0)
+
+    def test_unaccepted_season_table_still_cross_checks_game_level(self):
+        out = self.decide(0, 9)
+        self.assertEqual((out["label_status"], out["games_played"]), ("validation_disagreement", None))
+        self.assertEqual(self.decide(9, 9)["games_played"], 9)
+        # A season table with an unverified horizon cannot contradict the game-level count.
+        self.assertEqual(self.decide(9, 8, horizon=False)["games_played"], 9)
+
+    def test_production_includes_official_values(self):
+        self.assertFalse(pl.reports_production([{"values": [0.0, 0.0], "observed_mask": [True, True]}],
+                                               [{"official": [0, 0]}]))
+        self.assertTrue(pl.reports_production([{"values": [None, None], "observed_mask": [False, False]}],
+                                              [{"official": [1, 4]}]))
+
+
 if __name__ == "__main__":
     unittest.main()
