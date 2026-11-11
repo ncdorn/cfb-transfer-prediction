@@ -7,7 +7,7 @@ The current planned benchmark is [`regular_season_rates.json`](regular_season_ra
 | `phase1.json` | Original regular-season totals dataset, temporal folds, compute ceilings | Historical frozen contract |
 | `phase2.json`, `phase3.json`, `phase4.json` | Original baseline, sequence, and pretraining comparisons | Completed totals experiments |
 | `phase5.json` | Original robustness, human audit, final-test selection | Frozen totals reference; 2025 unevaluated |
-| `phase4_*diagnostic.json`, `mlp_*.json` | Targeted totals follow-ups | Separate historical experiments |
+| `phase4_*diagnostic.json`, `mlp_*.json`, `gru_random_split_*.json` | Targeted totals follow-ups | Separate historical experiments |
 | `player_exposure.json`, `player_exposure_source_review.json` | Prior full-season GP/rate features and adjudicated source conflicts | Completed feature experiment; regular-season totals targets |
 | `rate_outputs.json` | Direct full-season rates versus full-season totals plus GP | Completed exploratory diagnostic; includes postseason |
 | `participation_sources.json`, `participation_acceptance.json` | Official participation sources and R1 label acceptance/validation rules | Dated revisions; labels-v2 frozen, labels-v3 revision after R2–R4 |
@@ -16,6 +16,10 @@ The current planned benchmark is [`regular_season_rates.json`](regular_season_ra
 | `regular_season_rates_dataset_v2.json` | rates-v2: rates-v1 contract on labels-v3, two named participation-gate waivers | Built November 11, 2026 |
 | `regular_season_rates_dev_v2.json`, `regular_season_rates_r4_v2.json` | [R3/R4 rerun on rates-v2](../docs/regular_season_rate_v2_rerun.md): v1 rules, v2 data and output paths | Run November 11, 2026; post hoc sensitivity check |
 | `regular_season_rates_r4.json` | R4 robustness slices, bootstrap, athlete purge, order diagnostic, original-forecast comparison, selection record | Declared before R4 outputs |
+| `rate_gru_random_split_80_20_diagnostic.json` | Athlete-grouped shuffled 80/20 split for the selected R3 rate GRUs | Exploratory diagnostic; not used for selection |
+| `regular_season_rates_usage.json` | Prior-season workload-share history features ([doc](../docs/regular_season_rate_usage.md)) | Frozen and run; not adopted |
+| `portal_movement.json` | [Portal arrivals/departures](../docs/portal_movement.md) by destination, position group and year, joined to transfer examples | Feature table (v2: raw and year-relative) |
+| `regular_season_rates_portal.json` | Destination portal-movement ablation ([doc](../docs/regular_season_rate_portal.md)) | Draft; implemented, not frozen or run |
 
 Keep historical configurations and output directories intact. New dataset/run manifests must record configuration, source, input, fold and checkpoint hashes. Freeze coverage rules and source adjudication before looking at candidate errors. Unknown participation is not a zero label. A reported GP field must have an audited regular-season horizon; neither stat-bearing game counts nor full-season GP may silently replace it.
 

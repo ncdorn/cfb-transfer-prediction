@@ -1,0 +1,36 @@
+{
+  "contract_version": "usage-horizon-audit-v1",
+  "status": "frozen",
+  "declared": "2026-11-11, before any /player/usage season-level or postseason player-stat response was fetched; pre-run audit for config/regular_season_rates_usage.json",
+  "question": "Do CFBD regular-season team box totals and /player/usage cover the regular season only, or every game including the postseason?",
+  "years": [2021, 2022, 2023, 2024],
+  "sample": {
+    "size": 20,
+    "candidates": "school-seasons in years with a cached team-level games_teams_{year}_team_{team}_seasonType_regular.json, at least one completed postseason game in the cached postseason schedule, and a row in the cached stats_season file",
+    "order": "ascending sha256 of '{year}|{team}'; take the first 20",
+    "blind": "selection reads file existence and schedules only, never usage or player statistics"
+  },
+  "fetch": {
+    "player_usage": "every season 2011-2024, year-level, excludeGarbageTime unset (14 calls); also confirms year coverage for the usage draft",
+    "postseason_player_stats": "/stats/player/season seasonType=postseason, categories passing and rushing, audit years only (8 calls)",
+    "cache": "data/raw/cfbd, phase0 get_records snapshot format; existing snapshots reused"
+  },
+  "team_check": {
+    "box_regular": "sum of the cached regular box lines for the team",
+    "expected": "box game count equals completed regular schedule games; stats_season games equals regular plus completed postseason schedule games; manifest kind=regular rows reported, not required",
+    "fields": ["passAttempts (box completionAttempts after the dash)", "rushingAttempts"]
+  },
+  "player_check": {
+    "pairs": {"QB": "usage.pass vs passing ATT / team pass attempts", "RB": "usage.rush vs rushing CAR / team rushing attempts"},
+    "join": "CFBD playerId and team; usage rows without a regular-season stat row are reported and skipped",
+    "shares": "share_regular = regular count / box-regular team count; share_full = (regular + postseason) count / stats_season team count",
+    "discriminating": "regular count >= 20 and |share_full / share_regular - 1| >= 0.10",
+    "closer": "the horizon whose share has smaller |log(usage / share)|; exact ties count for neither"
+  },
+  "verdict": {
+    "regular": "at least 10 discriminating pairs and at least 75% closer to share_regular",
+    "full": "at least 10 discriminating pairs and at least 75% closer to share_full",
+    "otherwise": "undetermined"
+  },
+  "output": "outputs/usage_horizon_audit/report.json"
+}
