@@ -41,16 +41,17 @@
   },
   "cfbd_usage": {
     "endpoint": "/player/usage",
-    "parameters": {"excludeGarbageTime": false},
+    "parameters": "excludeGarbageTime unset (CFBD default false); cached player_usage_{year}.json files were fetched this way",
     "join": "CFBD player id, slot school and season; fail on duplicates; unmatched slots masked",
-    "coverage": "apparently 2013 onward, unconfirmed; earlier slots masked",
+    "open_before_freeze": "cached usage files have 20-78 duplicate (id, team) keys a season (2013-2024), some with different values; set a duplicate policy before building this arm",
+    "coverage": "2013 onward, confirmed at year level 2026-11-11 (2011-2012: 0 rows; 2013-2024: 2,400-5,040 rows a season); earlier slots masked",
     "probe": "2026-11-10, /player/usage?year={year}&team=Alabama, responses not cached: 2011 0 rows, 2012 0, 2013 22, 2014 22, 2024 25",
-    "role": "descriptive only, never adopted: the endpoint has no season-type filter and probably includes postseason plays, which the plan excludes from primary-benchmark features",
-    "promotion": "only by a documented revision before any fit, if the pre-run audit shows a regular-season-only horizon"
+    "role": "descriptive only, never adopted: the endpoint has no season-type filter, the 2026-11-11 horizon audit was undetermined, post hoc evidence shows usage for QBs with postseason-only attempts (so it very likely includes postseason plays), and values are not shares of all team plays (median usage / regular box share 1.35 QB, 1.27 RB; consistent with a share of plays in games played); the plan excludes postseason features from the primary benchmark",
+    "promotion": "not under this contract"
   },
   "collection": {
     "games_teams": "/games/teams seasonType=regular classification=fbs, one call per regular-season week 2011-2024 (214 weeks in the cached schedules); existing team-level games_teams_* caches are cross-checked, not skipped; slots without a complete FBS box set (e.g. FCS schools) are masked and counted in coverage",
-    "player_usage": "2011-2024, one call per season (14 calls), confirming coverage at year level",
+    "player_usage": "2011-2024 cached 2026-11-11 (14 year-level calls)",
     "budget": "3,000 CFBD calls per month shared by the project; check remaining usage and estimate uncached calls first",
     "cutoff": "every slot season ends before its example's August 1 cutoff; the existing history_slot check stays; no outcome-season data are read",
     "vintage": "fetched today, so later CFBD stat corrections are included, as with all CFBD inputs"
@@ -82,7 +83,15 @@
     "champion": "the R4 champion stays unless an adopted decision variant has the lowest S among the R4 suite (R4 selection-record scores, totals controls excluded) with adopted replacements; exact ties keep the R4 champion; reported alongside the R4 champion",
     "caveat": "two pre-named tests on the development folds; R3 configurations were chosen for baseline inputs on these held-out rows, which biases the comparison toward baseline; intervals exclude seed, selection and tuning uncertainty"
   },
-  "pre_run_audit": "before freezing: for 20 fixed school-seasons with postseason games, compare box-score team totals with /stats/season (all games) and the manifest game count; for their players, compare usage x team plays with regular-season and full-season player totals",
+  "pre_run_audit": {
+    "config": "config/usage_horizon_audit.json",
+    "run": "2026-11-11",
+    "team_box_matches_regular_schedule": "20/20 by count and by game-ID set",
+    "stats_season_covers_all_games": "20/20",
+    "usage_verdict": "undetermined (6 discriminating pairs < 10; the 5/1 split is mechanical because usage exceeded both shares in all 6)",
+    "usage_post_hoc": "5 QBs with no regular-season passing row had positive usage.pass and postseason attempts",
+    "doc": "docs/regular_season_rate_usage.md#horizon-audit-november-11-2026"
+  },
   "verification": "tests: the builder with the new fields dropped reproduces rates-v1 exactly; an incomplete box set masks the share; duplicate usage or box rows fail; no slot reads outcome-season data. Then reload every new transfer checkpoint, check its arm and duration against the run log, and reproduce predictions, scores and the report; pretraining checkpoints are hash-checked and linked to their fine-tunes",
   "compute": {
     "budget_contract": "config/phase1.json",
