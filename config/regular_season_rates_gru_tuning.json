@@ -1,0 +1,78 @@
+{
+  "contract_version": "regular-season-rates-gru-tuning-v1",
+  "status": "frozen",
+  "declared": "2026-11-11: one pre-R5 round of GRU fine-tuning hyperparameter search on rates-v2 (labels-v3), drafted after the rates-v2 R3/R4, usage and portal results were seen. The candidates port the two Phase 4 totals-benchmark optimizer gains (encoder learning-rate multiplier 0.1; weight decay 0.1) and add dropout 0.1. The user chose rates-v2, this grid and a GRU-only expansion on 2026-11-11. It is exploratory tuning on the development folds, not a pre-registered test.",
+  "question": "Does a wider fine-tuning hyperparameter search lower the frozen per-game score S of the four rate-output GRU matrix variants?",
+  "development_config": "config/regular_season_rates_dev_v2.json",
+  "development_run": "outputs/regular_season_rates/rates_v2/development/run.json",
+  "development_run_sha256": "ffee1295545a8e13c0a60bde726543a8da23aaeeef0dd3274260ef746f149d2a",
+  "development_predictions_sha256": "b916c768c033ee91c4bad08397d12e314f6fca7116e437b471f1e1ad6db2e8ce",
+  "development_verification": "outputs/regular_season_rates/rates_v2/development/verification.json",
+  "development_pilot": "outputs/regular_season_rates/rates_v2/pilot/pilot.json",
+  "r4_report": "outputs/regular_season_rates/rates_v2/r4/report.json",
+  "r4_report_sha256": "e0207b6d7b7956587e74509a5bcf99fb9650c832f079c92227d21377577a493a",
+  "prior_run": "outputs/regular_season_rates/rates_v2/portal/run.json",
+  "prior_run_sha256": "7df7b62906123f13a4daf2e7190184b87bc1b46cd460dd75cf3fcb4e9d38f2bd",
+  "prior_run_note": "latest complete run in the shared development compute ledger at draft time (cumulative 1.166 h): the rates-v2 portal rerun; checked 2026-11-11, no later run.json under outputs",
+  "runner": "scripts/run_rates_gru_tuning.py",
+  "where": "run and verify from the athlete-stats-scraping-d36a97 worktree, because the rates-v2 R3 run pins its script hashes by that absolute path",
+  "development_years": [
+    2023,
+    2024
+  ],
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "test_2025_evaluated": false,
+  "variants": [
+    "gru_h3_player",
+    "gru_h3_destination",
+    "gru_pretrained_h3_player",
+    "gru_pretrained_h3_destination"
+  ],
+  "grid": {
+    "configuration_cap": 12,
+    "cap_revision": "raises the per-variant GRU configuration cap from config/phase1.json's 3 to 12 for these four variants only; every other family keeps its R3 grid of 3",
+    "candidates": [
+      {"base": 0, "name": "r3_c0", "settings": {"hidden_size": 24, "learning_rate": 0.001, "weight_decay": 0.01}},
+      {"base": 1, "name": "r3_c1", "settings": {"hidden_size": 48, "learning_rate": 0.001, "weight_decay": 0.01}},
+      {"base": 2, "name": "r3_c2", "settings": {"hidden_size": 48, "learning_rate": 0.0003, "weight_decay": 0.01}},
+      {"base": 0, "name": "encoder_lr", "settings": {"hidden_size": 24, "learning_rate": 0.001, "weight_decay": 0.01, "encoder_learning_rate_multiplier": 0.1}},
+      {"base": 1, "name": "encoder_lr", "settings": {"hidden_size": 48, "learning_rate": 0.001, "weight_decay": 0.01, "encoder_learning_rate_multiplier": 0.1}},
+      {"base": 2, "name": "encoder_lr", "settings": {"hidden_size": 48, "learning_rate": 0.0003, "weight_decay": 0.01, "encoder_learning_rate_multiplier": 0.1}},
+      {"base": 0, "name": "encoder_lr_decay", "settings": {"hidden_size": 24, "learning_rate": 0.001, "weight_decay": 0.1, "encoder_learning_rate_multiplier": 0.1}},
+      {"base": 1, "name": "encoder_lr_decay", "settings": {"hidden_size": 48, "learning_rate": 0.001, "weight_decay": 0.1, "encoder_learning_rate_multiplier": 0.1}},
+      {"base": 2, "name": "encoder_lr_decay", "settings": {"hidden_size": 48, "learning_rate": 0.0003, "weight_decay": 0.1, "encoder_learning_rate_multiplier": 0.1}},
+      {"base": 0, "name": "dropout", "settings": {"hidden_size": 24, "learning_rate": 0.001, "weight_decay": 0.01, "dropout": 0.1}},
+      {"base": 1, "name": "dropout", "settings": {"hidden_size": 48, "learning_rate": 0.001, "weight_decay": 0.01, "dropout": 0.1}},
+      {"base": 2, "name": "dropout", "settings": {"hidden_size": 48, "learning_rate": 0.0003, "weight_decay": 0.01, "dropout": 0.1}}
+    ],
+    "r3_candidates": "indices 0-2 equal the R3 GRU grid and are refit through this runner; each refit must reproduce the rates-v2 R3 predictions exactly (fail otherwise)",
+    "encoder_learning_rate_multiplier": "phase2_models.network_optimizer: player encoder, GRU position encoder and missing-history parameters train at learning_rate x 0.1; destination, fusion and heads at learning_rate. Applied to scratch and pretrained alike, as in Phase 4",
+    "dropout": "p = 0.1 on the player representation (after the missing-history substitution, before destination concatenation) and on the fusion output before the heads; no parameters are added, so state keys and parameter counts equal the base network's. Inactive at prediction",
+    "pretraining": "not retrained: every candidate reuses the rates-v2 R3 GRU encoder checkpoints of its base index (same boundary, stage and seed), hash-checked against the R3 run. Candidates change fine-tuning only",
+    "unchanged": "data, folds, masks, transforms, loss and target weights, batch size, 200-epoch transfer ceiling, patience 20, duration selection on internal transfer validation, refit at the selected duration, seeds"
+  },
+  "evaluation": {
+    "primary": "frozen S on the R3 held-out complete-rate-pair cohort with all_accepted scales; S = mean(S_2023, S_2024) of seed means",
+    "selection": "per variant, run_rates.select over all 12 candidates (lowest S; ties keep candidate order)",
+    "comparison": "per variant: the tuned selection minus the rates-v2 R3 selection (refit, identical to R3)",
+    "intervals": "1,000 paired cluster-bootstrap draws (seed 0), athlete and destination-school groupings, equal year/position cells, minimum 95% valid draws, as R4",
+    "sensitivity": "excluding_numerator_disagreement, as R3",
+    "descriptive": "every candidate's S by year, seed std and durations; one-epoch duration counts; each modification minus its base candidate (point differences); matched pretrained minus scratch per candidate; raw rate MAE/RMSE by position for the tuned and R3 selections; candidate counts per family"
+  },
+  "decision_rule": {
+    "adopt": "for each variant: the tuned selection replaces the R3 configuration only if its index is 3 or above, its S is lower than the R3 selection's, both athlete- and destination-grouped 95% intervals of (tuned - R3) lie below zero, and the difference is negative in both 2023 and 2024",
+    "otherwise": "the R3 configuration stays",
+    "champion": "the R4 champion stays unless an adopted GRU variant has the lowest S among the R4 suite (R4 selection-record scores, totals controls excluded) with adopted replacements; exact ties keep the R4 champion",
+    "caveat": "the tuned selection is chosen on the same held-out rows it is compared on, from 12 candidates against R3's 3, so its S and the intervals are optimistic; intervals exclude seed, selection and tuning uncertainty. Other families keep 3 candidates, so a GRU-versus-tree comparison after adoption must report the candidate counts. Adoption does not change the matched scratch/pretrained configuration pairing reported in R3"
+  },
+  "verification": "tests: training without dropout reproduces rate_models.train bitwise; the dropout network has the base network's state keys and is deterministic in eval mode; candidate validation rejects grids that do not start with the R3 grid, change width or base learning rate, add unknown keys, duplicates or explicit default values, or exceed the cap. Run: every R3-index refit must equal R3's predictions. Verify: reload every checkpoint, check settings, kind and duration, re-compare R3-index refits with R3, reproduce predictions, scores and the report, and check each pretrained fine-tune links to an R3 encoder checkpoint",
+  "compute": {
+    "budget_contract": "config/phase1.json",
+    "estimate": "before training: neural step ceilings (inner plus outer transfer fits, 200 epochs) x the R3 pilot seconds per step for scratch GRUs of the same context, over all candidates, variants, years and seeds, with a 2x margin; fail if it exceeds the remaining development budget read from prior_run",
+    "failure_accounting": "a failed run records status failed with its hours; a retry must chain it"
+  }
+}

@@ -21,6 +21,7 @@ The current planned benchmark is [`regular_season_rates.json`](regular_season_ra
 | `portal_movement.json` | [Portal arrivals/departures](../docs/portal_movement.md) by destination, position group and year, joined to transfer examples | Feature table (v2: raw and year-relative) |
 | `regular_season_rates_portal.json` | Destination portal-movement ablation ([doc](../docs/regular_season_rate_portal.md)) | Frozen and run; not adopted |
 | `regular_season_rates_portal_v2.json` | Portal ablation rules unchanged, rerun on rates-v2 ([doc](../docs/regular_season_rate_portal.md#rerun-on-rates-v2-november-11-2026)) | Run November 11, 2026; post hoc sensitivity check; not adopted |
+| `regular_season_rates_gru_tuning.json` | GRU fine-tuning search on rates-v2: R3 grid plus encoder learning rate, weight decay and dropout ([doc](../docs/regular_season_rate_gru_tuning.md)) | Frozen November 11, 2026 |
 
 Keep historical configurations and output directories intact. New dataset/run manifests must record configuration, source, input, fold and checkpoint hashes. Freeze coverage rules and source adjudication before looking at candidate errors. Unknown participation is not a zero label. A reported GP field must have an audited regular-season horizon; neither stat-bearing game counts nor full-season GP may silently replace it.
 
