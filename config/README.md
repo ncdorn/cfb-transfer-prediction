@@ -16,7 +16,7 @@ The current planned benchmark is [`regular_season_rates.json`](regular_season_ra
 | `regular_season_rates_dataset_v2.json` | rates-v2: rates-v1 contract on labels-v3, two named participation-gate waivers | Built November 11, 2026 |
 | `regular_season_rates_dev_v2.json`, `regular_season_rates_r4_v2.json` | [R3/R4 rerun on rates-v2](../docs/regular_season_rate_v2_rerun.md): v1 rules, v2 data and output paths | Run November 11, 2026; post hoc sensitivity check |
 | `regular_season_rates_r4.json` | R4 robustness slices, bootstrap, athlete purge, order diagnostic, original-forecast comparison, selection record | Declared before R4 outputs |
-| `rate_gru_random_split_80_20_diagnostic.json` | Athlete-grouped shuffled 80/20 split for the selected R3 rate GRUs | Exploratory diagnostic; not used for selection |
+| `rate_gru_random_split_80_20_diagnostic.json`, `rate_gru_random_split_80_20_v2_tuned_diagnostic.json` | Athlete-grouped shuffled 80/20 split for the selected R3 rate GRUs (rates-v1), and R3 vs tuned GRUs (rates-v2) | Exploratory diagnostic; not used for selection |
 | `regular_season_rates_usage.json` | Prior-season workload-share history features ([doc](../docs/regular_season_rate_usage.md)) | Frozen and run; not adopted |
 | `portal_movement.json` | [Portal arrivals/departures](../docs/portal_movement.md) by destination, position group and year, joined to transfer examples | Feature table (v2: raw and year-relative) |
 | `regular_season_rates_portal.json` | Destination portal-movement ablation ([doc](../docs/regular_season_rate_portal.md)) | Frozen and run; not adopted |
