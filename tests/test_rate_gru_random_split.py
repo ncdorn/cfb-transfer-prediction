@@ -142,6 +142,78 @@ class RateGruRandomSplitTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 run(args)
 
+    def tuning_fixture(self, root, manifest, adopted=True):
+        reference = reference_run(root, manifest)
+        (root / "r3.json").write_text(json.dumps(reference))
+        settings = {"hidden_size": 48, "learning_rate": 0.0003, "weight_decay": 0.1, "encoder_learning_rate_multiplier": 0.1}
+        candidates = [{"base": i, "settings": s} for i, s in enumerate(reference["config"]["neural"]["gru"])]
+        candidates.append({"base": 2, "settings": settings})
+        (root / "tuning_config.json").write_text(json.dumps({"grid": {"candidates": candidates}}))
+        position = {p: {t: {"mae": 2.0} for t in ("count_per_game", "yards_per_game")} for p in POSITIONS}
+        report = {"decisions": {"gru_pretrained_h3_player": {"adopted": adopted, "configuration_index": 3}},
+                  "variants": {"gru_pretrained_h3_player": {
+                      "candidates": [None] * 3 + [{"settings": settings, "selection_score": 0.69}],
+                      "tuned_raw_by_position": {"2023": position, "2024": position}}}}
+        (root / "tuning").mkdir()
+        (root / "tuning" / "report.json").write_text(json.dumps(report))
+        (root / "tuning" / "run.json").write_text(json.dumps({
+            "status": "complete", "test_2025_evaluated": False, "config_sha256": digest(root / "tuning_config.json"),
+            "report_sha256": digest(root / "tuning" / "report.json"), "development_run_sha256": digest(root / "r3.json"),
+            "cumulative_development_hours": 0.15}))
+        config = {**self.config, "split_seeds": [0], "pilot_epochs": 1,
+                  "tuning_config": str(root / "tuning_config.json"), "tuning_run": str(root / "tuning" / "run.json"),
+                  "treatments": [
+                      {"name": "r3", "source": "r3", "variant": "gru_pretrained_h3_player", "kind": "rates_pretrained",
+                       "destination_context": False, "configuration_index": 1},
+                      {"name": "tuned", "source": "tuning", "variant": "gru_pretrained_h3_player",
+                       "kind": "rates_pretrained", "destination_context": False, "configuration_index": 3}],
+                  "comparisons": [["tuned", "r3"]]}
+        (root / "config.json").write_text(json.dumps(config))
+        (root / "prior.json").write_text(json.dumps({"cumulative_development_hours": 0.2}))
+        return Namespace(config=root / "config.json", dataset_dir=root, reference_run=root / "r3.json",
+                         prior_run=root / "prior.json", output_dir=root / "out")
+
+    def test_tuned_treatment_shares_its_base_encoder_and_is_paired(self):
+        with tempfile.TemporaryDirectory() as directory, threadpool_limits(limits=1):
+            root = Path(directory)
+            manifest, _ = fixture(root)
+            report = run(self.tuning_fixture(root, manifest))
+            self.assertEqual(len(report["pretraining"]), 2 * 2 * 3)  # bases 1 and 2, two stages, three seeds
+            by_base = {(p["configuration_index"], p["internal"], p["seed"]): p for p in report["pretraining"]}
+            self.assertEqual(by_base[(2, False, 0)]["settings"], {"hidden_size": 48, "learning_rate": 0.0003,
+                                                                  "weight_decay": 0.01})
+            fits = {(f["treatment"], f["seed"]): f for f in report["fits"] if f["treatment"] != "persistence"}
+            records = [json.loads(line) for line in (root / "out" / "predictions.jsonl").read_text().splitlines()]
+            for seed in (0, 1, 2):
+                r3, tuned = fits[("r3", seed)], fits[("tuned", seed)]
+                self.assertEqual(r3["pretraining_checkpoint_sha256"], by_base[(1, False, seed)]["checkpoint_sha256"])
+                self.assertEqual(tuned["pretraining_checkpoint_sha256"], by_base[(2, False, seed)]["checkpoint_sha256"])
+                self.assertEqual(tuned["settings"]["encoder_learning_rate_multiplier"], 0.1)
+                predictions = {index: [r["rates"] for r in records if r["seed"] == seed and
+                                       r["configuration_index"] == index] for index in (1, 3)}
+                self.assertFalse(np.allclose(predictions[1], predictions[3]))
+            summary = report["summary"]
+            difference = summary["paired_differences"]["tuned_minus_r3"]["by_split"]["0"]
+            self.assertAlmostEqual(difference, summary["treatments"]["tuned"]["by_split"]["0"] -
+                                   summary["treatments"]["r3"]["by_split"]["0"])
+            self.assertAlmostEqual(report["temporal_reference"]["tuned"]["common_scales"], 1.2)
+            self.assertEqual(report["tuning_run_sha256"], digest(root / "tuning" / "run.json"))
+
+    def test_rejects_unadopted_tuning_and_short_compute_chain(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest, _ = fixture(root)
+            args = self.tuning_fixture(root, manifest, adopted=False)
+            with self.assertRaisesRegex(ValueError, "adopted tuned configuration"):
+                run(args)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest, _ = fixture(root)
+            args = self.tuning_fixture(root, manifest)
+            (root / "prior.json").write_text(json.dumps({"cumulative_development_hours": 0.12}))
+            with self.assertRaisesRegex(ValueError, "tuning"):
+                run(args)
+
     def test_rejects_unselected_configuration(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

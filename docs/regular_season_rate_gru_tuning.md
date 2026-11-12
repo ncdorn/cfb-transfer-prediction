@@ -58,7 +58,7 @@ cd .claude/worktrees/athlete-stats-scraping-d36a97
 .venv/bin/python scripts/run_rates_gru_tuning.py verify
 ```
 
-**Compute:** 0.036 CPU hours, against a 2× estimate of 0.405. `prior_run` is the rates-v2 portal rerun (1.166 h), and no run came between them. The cumulative ledger stands at **1.202 of 12 hours**; this run's `outputs/regular_season_rates/rates_v2/gru_tuning/run.json` is the ledger tip.
+**Compute:** 0.036 CPU hours, against a 2× estimate of 0.405. `prior_run` is the rates-v2 portal rerun (1.166 h), and no run came between them. The cumulative ledger stands at **1.202 of 12 hours**; this run's `outputs/regular_season_rates/rates_v2/gru_tuning/run.json` became the ledger tip; the [tuned shuffled-split diagnostic](rate_gru_random_split_diagnostic.md#follow-up-rates-v2-with-the-tuned-gru-settings) chains from it.
 
 **Checks:** all 72 R3-index refits (c0–c2) reproduced the rates-v2 R3 predictions exactly. Verify reloaded all 288 checkpoints, reproduced predictions, scores and the report, and linked every pretrained fine-tune to its base R3 encoder. All 165 repository tests pass.
 

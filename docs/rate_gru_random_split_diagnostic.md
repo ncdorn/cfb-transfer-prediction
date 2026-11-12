@@ -72,3 +72,61 @@ Ignored artifacts are under `outputs/regular_season_rates/random_split_80_20_dia
 - 36 fine-tuned and 18 pretraining checkpoints.
 
 The three tests cover athlete purging of every partition and corpus, determinism, rejection of unselected configurations, and a synthetic end-to-end run that reloads every checkpoint, checks its fitted preprocessing, and reproduces saved predictions.
+
+## Follow-up: rates-v2 with the tuned GRU settings
+
+Run November 11, 2026 on `regular-season-rates-v2`, after the [GRU fine-tuning search](regular_season_rate_gru_tuning.md) adopted encoder learning rate × 0.1 with weight decay 0.1 for both pretrained GRUs. The question: does the temporal tuning gain (about −0.013 S) hold when transfer training is not scarce, and does it make shuffling worthwhile? **Short answer: the gain mostly disappears, and the GRU ranking changes.** 2025 remains unevaluated, and nothing is promoted or demoted.
+
+[`config/rate_gru_random_split_80_20_v2_tuned_diagnostic.json`](../config/rate_gru_random_split_80_20_v2_tuned_diagnostic.json) runs six treatments on the same three athlete-grouped splits, with the same purge and the same protocol as above:
+
+- the four rates-v2 R3 GRU selections: scratch player c1, scratch destination c1, pretrained player c0 and pretrained destination c1;
+- the two adopted tuned GRUs: pretrained player c8 and pretrained destination c7.
+
+As in the tuning search, a tuned candidate is pretrained with its base R3 configuration's encoder recipe (c8 with c2's, c7 with c1's). Only fine-tuning uses the tuned settings. On each split and seed, a tuned candidate shares its encoder with any R3 treatment of the same base. Scored rate pairs are 183/182/180 per split. Scores use the rates-v2 2024 fold's frozen scales, and temporal references are recomputed on those scales: R3 from the rates-v2 R3 run, tuned from the tuning report's `tuned_raw_by_position`.
+
+| Model | Temporal 2023 | Temporal 2024 | Temporal mean | Grouped dev | Split SD | Seed SD |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| R3 scratch, player (c1) | 0.7704 | 0.6785 | 0.7244 | 0.6694 | 0.0215 | 0.0086 |
+| R3 scratch, destination (c1) | 0.7748 | 0.6811 | 0.7280 | 0.6720 | 0.0163 | 0.0069 |
+| R3 pretrained, player (c0) | 0.7439 | 0.6865 | 0.7152 | 0.6738 | 0.0162 | 0.0085 |
+| R3 pretrained, destination (c1) | 0.7516 | 0.6842 | 0.7179 | 0.6695 | 0.0299 | 0.0080 |
+| Tuned pretrained, player (c8) | 0.7273 | 0.6776 | 0.7025 | 0.6708 | 0.0298 | 0.0058 |
+| Tuned pretrained, destination (c7) | 0.7317 | 0.6795 | 0.7056 | **0.6632** | 0.0250 | 0.0047 |
+| Persistence | 0.8510 | 0.8448 | 0.8479 | 0.8465 | 0.0238 | – |
+
+Paired differences on identical development rows (model minus reference, seed-mean S per split):
+
+| Comparison | Split 0 | Split 1 | Split 2 | Mean | Temporal |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tuned − R3, pretrained player | −0.0164 | +0.0219 | −0.0144 | −0.0030 | −0.0127 |
+| Tuned − R3, pretrained destination | +0.0016 | −0.0112 | −0.0092 | −0.0062 | −0.0123 |
+| Pretrained − scratch, player (R3) | +0.0118 | +0.0028 | −0.0015 | +0.0044 | −0.0092 |
+| Pretrained − scratch, destination (R3) | −0.0167 | +0.0165 | −0.0073 | −0.0025 | −0.0101 |
+
+- **The tuning gain shrinks** to −0.003 (player) and −0.006 (destination), about a quarter and a half of the temporal gain. Each is smaller than the split SD (0.016–0.030) and changes sign across splits. Six of nine split/seed pairs favor the tuned model for each variant. This matches the reading that a slower encoder learning rate mainly helps when fine-tuning data is scarce, as in the 2023 fold.
+- **This is not a clean confirmation.** About two-thirds of the development rows are 2023–2024 transfers, the same rows that selected the tuned configurations, and yet the gain still shrinks.
+- **The pretraining gain also mostly disappears.** It is +0.004 (player) and −0.003 (destination), against −0.009 and −0.010 temporally. With about 966 transfer training pairs, the scratch player GRU (0.6694) scores lower than both pretrained player GRUs (R3 0.6738, tuned 0.6708).
+- **The temporal champion is not the best shuffled GRU.** The tuned pretrained player GRU, the declared champion, ranks fourth of six GRUs here. The tuned destination-aware GRU is lowest (0.6632). The spread across all six GRUs (0.0106) is within split variability, so no ranking is established.
+- **The tuned player GRU trains much longer.** Its selected durations are 15–129 epochs (median 71), against 10–49 for R3 c0. The slower encoder needs more epochs once there are more transfer rows.
+
+**Does this make shuffling worthwhile?** Not for model selection. It does not show that the tuned settings are better, and the temporal folds remain the forecasting evidence. What it does suggest is relevant to R5: the final 2025 model will be refit on all 2021–2024 transfers, which is about this regime. There, the tuning and pretraining advantages measured on the data-starved 2023 fold may largely vanish. The R5 contract should therefore expect the GRU-versus-boosted-tree near-tie to stay a tie, not a GRU win. The boosted tree was not rerun here.
+
+### Reproduce
+
+```sh
+LOKY_MAX_CPU_COUNT=1 .venv/bin/python scripts/diagnose_rate_gru_random_split.py \
+  --config config/rate_gru_random_split_80_20_v2_tuned_diagnostic.json \
+  --dataset-dir data/processed/regular_season_rates/rates-v2 \
+  --reference-run outputs/regular_season_rates/rates_v2/development/run.json \
+  --prior-run outputs/regular_season_rates/rates_v2/gru_tuning/run.json \
+  --output-dir outputs/regular_season_rates/rates_v2/random_split_80_20_tuned
+```
+
+The runner now accepts named treatments with `source: "r3"` or `"tuning"`. Treatments without these fields are R3 selections named by variant, which is the form of the rates-v1 config. The changes:
+
+- **Tuned treatments:** the runner reads the tuning config, run and report named in the config. It requires the tuning run to be complete, hash-bound to that config and report, and bound to the same R3 run. It also requires the treatment to be the adopted index, with matching settings and no dropout.
+- **Compute check:** `--prior-run` must carry at least the tuning run's cumulative hours.
+- **`comparisons`:** this optional config key adds per-split paired differences.
+- **v1 provenance:** the rates-v1 run above used the earlier runner revision, identified by its recorded script hash.
+
+**Compute and outputs:** 54 pretraining fits (three base encoders × two stages × nine split/seeds) and 54 fine-tunes. The run took **420 seconds (0.117 hours)** against a 0.72-hour 2× estimate, bringing the shared ledger to **1.318 of 12 hours**. This run's `outputs/regular_season_rates/rates_v2/random_split_80_20_tuned/run.json` is the ledger tip. Each pretraining corpus has zero development-athlete overlap. Two new tests cover a tuned treatment sharing its base encoder with paired differences, and rejection of unadopted tuning or a compute chain shorter than the tuning run.

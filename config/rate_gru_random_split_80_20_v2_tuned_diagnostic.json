@@ -1,0 +1,28 @@
+{
+  "dataset_version": "regular-season-rates-v2",
+  "split_seeds": [0, 1, 2],
+  "seeds": [0, 1, 2],
+  "development_fraction": 0.2,
+  "internal_validation_fraction": 0.1,
+  "group_by": "player_id",
+  "pool_fold": 2024,
+  "reference_fold": 2024,
+  "history_length": 3,
+  "pilot_epochs": 5,
+  "tuning_config": "config/regular_season_rates_gru_tuning.json",
+  "tuning_run": "outputs/regular_season_rates/rates_v2/gru_tuning/run.json",
+  "treatments": [
+    {"name": "r3_gru_h3_player", "source": "r3", "variant": "gru_h3_player", "kind": "rates_scratch", "destination_context": false, "configuration_index": 1},
+    {"name": "r3_gru_h3_destination", "source": "r3", "variant": "gru_h3_destination", "kind": "rates_scratch", "destination_context": true, "configuration_index": 1},
+    {"name": "r3_gru_pretrained_h3_player", "source": "r3", "variant": "gru_pretrained_h3_player", "kind": "rates_pretrained", "destination_context": false, "configuration_index": 0},
+    {"name": "r3_gru_pretrained_h3_destination", "source": "r3", "variant": "gru_pretrained_h3_destination", "kind": "rates_pretrained", "destination_context": true, "configuration_index": 1},
+    {"name": "tuned_gru_pretrained_h3_player", "source": "tuning", "variant": "gru_pretrained_h3_player", "kind": "rates_pretrained", "destination_context": false, "configuration_index": 8},
+    {"name": "tuned_gru_pretrained_h3_destination", "source": "tuning", "variant": "gru_pretrained_h3_destination", "kind": "rates_pretrained", "destination_context": true, "configuration_index": 7}
+  ],
+  "comparisons": [
+    ["tuned_gru_pretrained_h3_player", "r3_gru_pretrained_h3_player"],
+    ["tuned_gru_pretrained_h3_destination", "r3_gru_pretrained_h3_destination"],
+    ["r3_gru_pretrained_h3_player", "r3_gru_h3_player"],
+    ["r3_gru_pretrained_h3_destination", "r3_gru_h3_destination"]
+  ]
+}

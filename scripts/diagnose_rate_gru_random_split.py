@@ -85,23 +85,74 @@ def common_score(by_position, scales):
     return float(np.mean([by_position[p][t]["mae"] / scales[p][t] for p in POSITIONS for t in RATES]))
 
 
-def temporal_reference(r3, treatments, scales):
-    """Frozen R3 selections rescored on the shared 2024 scales from saved seed-mean MAEs; no refits."""
+def load_tuning(config, reference_run):
+    """Adopted GRU fine-tuning search (pre-R5), bound to the same R3 run; None when no treatment uses it."""
+    if not any(t.get("source", "r3") == "tuning" for t in config["treatments"]):
+        return None
+    tuning_config = json.loads(Path(config["tuning_config"]).read_text())
+    run = json.loads(Path(config["tuning_run"]).read_text())
+    report_path = Path(config["tuning_run"]).with_name("report.json")
+    if (run["status"] != "complete" or run["test_2025_evaluated"] or
+            run["config_sha256"] != digest(config["tuning_config"]) or run["report_sha256"] != digest(report_path) or
+            run["development_run_sha256"] != digest(reference_run)):
+        raise ValueError("Tuning run must be complete, unevaluated on 2025, and bound to this config and R3 run")
+    return {"config": tuning_config, "run": run, "report": json.loads(report_path.read_text())}
+
+
+def resolve_treatments(config, r3, tuning):
+    """Settings and pretraining encoder index per treatment; each must be a recorded R3 or adopted tuned selection.
+
+    Treatments without `name`/`source` are R3 selections named by variant (the original config form)."""
+    resolved = []
+    for t in config["treatments"]:
+        name, source, index = t.get("name", t["variant"]), t.get("source", "r3"), t["configuration_index"]
+        if source == "r3":
+            chosen = r3["selected"].get(t["variant"])
+            if chosen is None or chosen["configuration_index"] != index:
+                raise ValueError(f"Treatment must match the selected R3 configuration: {name}")
+            settings, base = r3["config"]["neural"]["gru"][index], index
+        elif source == "tuning":
+            decision = tuning["report"]["decisions"].get(t["variant"])
+            if not decision or not decision["adopted"] or decision["configuration_index"] != index:
+                raise ValueError(f"Treatment must match the adopted tuned configuration: {name}")
+            candidate = tuning["config"]["grid"]["candidates"][index]
+            settings, base = candidate["settings"], candidate["base"]
+            if "dropout" in settings or settings != tuning["report"]["variants"][t["variant"]]["candidates"][index]["settings"]:
+                raise ValueError(f"Tuned settings are unsupported or disagree with the report: {name}")
+        else:
+            raise ValueError(f"Unknown treatment source: {source}")
+        resolved.append({**t, "name": name, "source": source, "settings": settings,
+                         "pretraining_index": base if t["kind"] == "rates_pretrained" else None})
+    if len({(t["variant"], t["configuration_index"]) for t in resolved}) != len(resolved):
+        raise ValueError("Treatments must differ in variant or configuration index")
+    return resolved
+
+
+def temporal_reference(r3, tuning, treatments, scales):
+    """Frozen temporal selections rescored on the shared 2024 scales from saved seed-mean MAEs; no refits."""
     result = {}
-    for name, index in [(t["variant"], t["configuration_index"]) for t in treatments] + [("persistence", 0)]:
-        chosen = r3["selected"].get(name)
-        if chosen is None or chosen["configuration_index"] != index:
-            raise ValueError(f"Treatment must match the selected R3 configuration: {name}")
-        by_year = {year: common_score(value["by_position"], scales) for year, value in chosen["by_year"].items()}
-        result[name] = {"original": chosen["selection_score"], "common_scales_by_year": by_year,
+    chosen = r3["selected"]["persistence"]
+    entries = [("persistence", chosen["selection_score"], {y: v["by_position"] for y, v in chosen["by_year"].items()})]
+    for t in treatments:
+        if t["source"] == "r3":
+            chosen = r3["selected"][t["variant"]]
+            entries.append((t["name"], chosen["selection_score"],
+                            {y: v["by_position"] for y, v in chosen["by_year"].items()}))
+        else:
+            report = tuning["report"]["variants"][t["variant"]]
+            entries.append((t["name"], report["candidates"][t["configuration_index"]]["selection_score"],
+                            report["tuned_raw_by_position"]))
+    for name, original, by_position in entries:
+        by_year = {year: common_score(value, scales) for year, value in by_position.items()}
+        result[name] = {"original": original, "common_scales_by_year": by_year,
                         "common_scales": float(np.mean(list(by_year.values())))}
     return result
 
 
-def summarize(fits, split_seeds):
+def summarize(fits, split_seeds, comparisons=()):
     result = {}
-    for variant in sorted({f["variant"] for f in fits}):
-        selected = [f for f in fits if f["variant"] == variant]
+    for variant in sorted({f["treatment"] for f in fits}):
+        selected = [f for f in fits if f["treatment"] == variant]
         by_split = {str(s): float(np.mean([f["metrics"]["primary_rate_score"] for f in selected if f["split_seed"] == s]))
                     for s in split_seeds}
         result[variant] = {
@@ -116,7 +167,11 @@ def summarize(fits, split_seeds):
             result[variant]["mean_within_split_seed_std_ddof0"] = float(np.mean([np.std([
                 f["metrics"]["primary_rate_score"] for f in selected if f["split_seed"] == s]) for s in split_seeds]))
             result[variant]["durations"] = sorted(f["duration"] for f in selected)
-    return result
+    differences = {}
+    for model, reference in comparisons:
+        by_split = {s: result[model]["by_split"][s] - result[reference]["by_split"][s] for s in result[model]["by_split"]}
+        differences[f"{model}_minus_{reference}"] = {"by_split": by_split, "mean": float(np.mean(list(by_split.values())))}
+    return {"treatments": result, "paired_differences": differences} if comparisons else result
 
 
 def validate(config, r3_config, manifest):
@@ -128,24 +183,28 @@ def validate(config, r3_config, manifest):
         raise ValueError("Pool and scales come from the 2024 development fold")
     if not config["split_seeds"] or len(set(config["split_seeds"])) != len(config["split_seeds"]):
         raise ValueError("Provide unique split seeds")
-    names = [t["variant"] for t in config["treatments"]]
-    if not names or len(set(names)) != len(names):
+    names = [t.get("name", t["variant"]) for t in config["treatments"]]
+    if not names or len(set(names)) != len(names) or "persistence" in names:
         raise ValueError("Provide unique treatments")
     for t in config["treatments"]:
+        limit = len(r3_config["neural"]["gru"]) if t.get("source", "r3") == "r3" else math.inf
         if (t["kind"] not in ("rates_scratch", "rates_pretrained") or
                 t["variant"] != variant_name("gru" + KIND_SUFFIX[t["kind"]], 3, t["destination_context"]) or
-                not 0 <= t["configuration_index"] < len(r3_config["neural"]["gru"])):
+                not 0 <= t["configuration_index"] < limit):
             raise ValueError(f"Invalid GRU treatment: {t['variant']}")
+    for pair in config.get("comparisons", []):
+        if len(pair) != 2 or not set(pair) <= set(names) or pair[0] == pair[1]:
+            raise ValueError(f"Invalid comparison: {pair}")
 
 
-def fit_all(ctx, config, result, log):
+def fit_all(ctx, config, treatments, result, log):
     gru = ctx["config"]["neural"]["gru"]
-    pretrained = sorted({t["configuration_index"] for t in config["treatments"] if t["kind"] == "rates_pretrained"})
+    pretrained = sorted({t["pretraining_index"] for t in treatments if t["kind"] == "rates_pretrained"})
     for split_seed in config["split_seeds"]:
         part = ctx["folds"][split_seed]["part"]
         rates, games, medians = persistence(part["transfer_train"], part["heldout"])
         save_predictions(ctx["stream"], "persistence", 0, 0, split_seed, part["heldout"], rates, games)
-        log({"variant": "persistence", "kind": "persistence", "configuration_index": 0, "settings": None,
+        log({"treatment": "persistence", "variant": "persistence", "kind": "persistence", "configuration_index": 0, "settings": None,
              "split_seed": split_seed, "seed": 0, "duration": None, "missing_history_medians": medians,
              "metrics": score(part["heldout"], rates, games, ctx["folds"][split_seed]["scales"])})
         for seed in config["seeds"]:
@@ -158,11 +217,12 @@ def fit_all(ctx, config, result, log):
                     report["boundary_exclusive"] = None  # mixed-season corpus, purged by athlete instead
                     result["pretraining"].append(report)
                     sources[index][stage] = (state, report)
-            for t in config["treatments"]:
-                index = t["configuration_index"]
-                fit = neural_fit(ctx, t["kind"], "gru", 3, t["destination_context"], index, gru[index], split_seed, seed,
-                                 sources[index] if t["kind"] == "rates_pretrained" else None)
+            for t in treatments:
+                fit = neural_fit(ctx, t["kind"], "gru", 3, t["destination_context"], t["configuration_index"],
+                                 t["settings"], split_seed, seed,
+                                 sources[t["pretraining_index"]] if t["kind"] == "rates_pretrained" else None)
                 fit["split_seed"] = fit.pop("year")
+                fit.update(treatment=t["name"], source=t["source"], pretraining_index=t["pretraining_index"])
                 log(fit)
         ctx["checkpoint_run"]()
 
@@ -181,11 +241,14 @@ def run(args):
         raise ValueError("Invalid pilot epochs")
     fold = manifest["folds"][str(config["pool_fold"])]
     frozen_scales = fold["evaluation_rate_scales_ddof0"]["all_accepted"]
-    reference = temporal_reference(r3, config["treatments"], frozen_scales)
+    tuning = load_tuning(config, args.reference_run)
+    treatments = resolve_treatments(config, r3, tuning)
+    reference = temporal_reference(r3, tuning, treatments, frozen_scales)
     prior = json.loads(args.prior_run.read_text())
     consumed = prior["cumulative_development_hours"]
-    if not math.isfinite(consumed) or consumed < r3["cumulative_development_hours"]:
-        raise ValueError("Prior run must account for at least the R3 run's compute")
+    floor = max(r3["cumulative_development_hours"], tuning["run"]["cumulative_development_hours"] if tuning else 0)
+    if not math.isfinite(consumed) or consumed < floor:
+        raise ValueError("Prior run must account for at least the R3 (and tuning) runs' compute")
     remaining = budget["development_device_hours"] - consumed
     if remaining <= 0:
         raise RuntimeError("No development compute budget remains")
@@ -207,18 +270,17 @@ def run(args):
            "deadline": started + remaining * 3600,
            "checkpoints": args.output_dir / "checkpoints", "pretraining_dir": args.output_dir / "pretraining"}
     # Pilot: short GRU pretraining on the largest purged corpus; 2x margin on the full step ceiling.
-    widest = max((r3_config["neural"]["gru"][t["configuration_index"]] for t in config["treatments"]),
-                 key=lambda s: s["hidden_size"])
+    widest = max((t["settings"] for t in treatments), key=lambda s: s["hidden_size"])
     corpus = folds[config["split_seeds"][0]]["part"]["pretraining"]
     _, pilot = train(widest, RatePreprocessor().fit(corpus, [], 3, False),
                      TargetTransform().fit(corpus, "rates", r3_config["games_max"]), corpus, 0, config["pilot_epochs"],
                      budget, r3_config["loss"]["target_weights"], "gru", deadline=ctx["deadline"],
                      delta=r3_config["loss"]["delta"])
-    pretrained = {t["configuration_index"] for t in config["treatments"] if t["kind"] == "rates_pretrained"}
+    pretrained = {t["pretraining_index"] for t in treatments if t["kind"] == "rates_pretrained"}
     ceiling = 0
     for value in folds.values():
         part, batch = value["part"], budget["batch_size"]
-        ceiling += len(config["treatments"]) * sum(steps(part[name], budget["max_transfer_epochs"], batch)
+        ceiling += len(treatments) * sum(steps(part[name], budget["max_transfer_epochs"], batch)
                                                    for name in ("internal_transfer_train", "transfer_train"))
         ceiling += len(pretrained) * sum(steps(part[prefix + name], budget["max_pretraining_epochs"], batch)
                                          for prefix in ("", "internal_") for name in PRETRAINING[:2])
@@ -233,6 +295,9 @@ def run(args):
               "flat_sha256": manifest["outputs"]["flat.jsonl"]["sha256"], "config": config,
               "config_sha256": digest(args.config), "scripts": {str(p): digest(p) for p in SCRIPTS},
               "reference_run_sha256": digest(args.reference_run), "prior_run_sha256": digest(args.prior_run),
+              "tuning_run_sha256": digest(config["tuning_run"]) if tuning else None,
+              "treatments": [{k: t[k] for k in ("name", "variant", "kind", "source", "configuration_index", "settings",
+                                                "pretraining_index")} for t in treatments],
               "versions": {"python": platform.python_version(), "numpy": np.__version__, "torch": torch.__version__},
               "status": "running", "test_2025_evaluated": False, "prior_development_hours": consumed,
               "pilot": pilot, "optimizer_step_ceiling": ceiling, "estimated_hours_with_2x_margin": estimated,
@@ -242,7 +307,8 @@ def run(args):
                           "Held-out athletes are removed from transfer training and from the 2024 fold's same-school "
                           "pretraining/normalization corpora (inner-validation athletes also from inner corpora). "
                           "Seasons are mixed, and destination prior-season team totals can aggregate held-out "
-                          "athletes' outcomes. R3 training code, loss, epochs and selected configurations; no search. "
+                          "athletes' outcomes. R3 training code, loss and epochs; R3-selected or adopted tuned configurations "
+                          "(tuned candidates fine-tune the R3 encoder recipe of their base index); no search. "
                           "Reported scores use the 2024 fold's frozen transfer-training rate scales.",
               "temporal_reference": reference, "partitions": {}, "fits": [], "pretraining": []}
     for seed, value in folds.items():
@@ -265,7 +331,7 @@ def run(args):
 
     def log(fit):
         result["fits"].append(fit)
-        print(f"{fit['variant']} split {fit['split_seed']} s{fit['seed']}: "
+        print(f"{fit['treatment']} split {fit['split_seed']} s{fit['seed']}: "
               f"S={fit['metrics']['primary_rate_score']:.4f} duration={fit['duration']}", flush=True)
 
     ctx["checkpoint_run"] = checkpoint_run
@@ -273,17 +339,19 @@ def run(args):
     try:
         with (args.output_dir / "predictions.jsonl").open("w") as stream:
             ctx["stream"] = SplitStream(stream, rows)
-            fit_all(ctx, config, result, log)
+            fit_all(ctx, config, treatments, result, log)
     except BaseException:
         result["status"] = "failed"  # record spent compute for the cumulative chain
         checkpoint_run()
         raise
-    result["summary"] = summarize(result["fits"], config["split_seeds"])
+    result["summary"] = summarize(result["fits"], config["split_seeds"], [tuple(p) for p in config.get("comparisons", [])])
     result["predictions_sha256"] = digest(args.output_dir / "predictions.jsonl")
     result["status"] = "complete"
     checkpoint_run()
-    print(json.dumps({"summary": {k: {m: v[m] for m in ("mean", "development_split_std_ddof0")}
-                                  for k, v in result["summary"].items()}, "temporal_reference": reference}, indent=2))
+    summary = result["summary"].get("treatments", result["summary"])
+    print(json.dumps({"summary": {k: {m: v[m] for m in ("mean", "development_split_std_ddof0")} for k, v in summary.items()},
+                      "paired_differences": result["summary"].get("paired_differences"),
+                      "temporal_reference": reference}, indent=2))
     return result
 
 
