@@ -15,7 +15,7 @@ This is not a pre-registered test. labels-v3 was built after the v1 R3/R4 result
 .venv/bin/python scripts/run_rates_r4.py verify --config config/regular_season_rates_r4_v2.json --output-dir outputs/regular_season_rates/rates_v2/r4
 ```
 
-- **Worktree.** These runs were made from `.claude/worktrees/athlete-stats-scraping-d36a97`, and R3 records script hashes by absolute path. So `run_rates.py verify` and `run_rates_r4.py` must be run from that worktree, which must stay at that path (it symlinks `data`, `outputs` and `.venv` to the main checkout). From the main checkout they fail the R3 script check. The [portal rerun](regular_season_rate_portal.md#rerun-on-rates-v2-november-11-2026) chains from this ledger and is its current tip (1.166 h).
+- **Worktree.** These runs were made from `.claude/worktrees/athlete-stats-scraping-d36a97`, and R3 records script hashes by absolute path. So `run_rates.py verify` and `run_rates_r4.py` must be run from that worktree, which must stay at that path (it symlinks `data`, `outputs` and `.venv` to the main checkout). From the main checkout they fail the R3 script check. The [portal rerun](regular_season_rate_portal.md#rerun-on-rates-v2-november-11-2026) chains from this ledger (1.166 h), and the [GRU fine-tuning search](regular_season_rate_gru_tuning.md) chains from it and is the current tip (1.202 h).
 - **Configs.** [`config/regular_season_rates_dev_v2.json`](../config/regular_season_rates_dev_v2.json) and [`config/regular_season_rates_r4_v2.json`](../config/regular_season_rates_r4_v2.json) differ from the v1 configs only in contract version, dataset, prior run and output paths. The R4 config also has a new `declared` note.
 - **Outputs.** All outputs (ignored) are in `outputs/regular_season_rates/rates_v2/`. `development/summary.md` and `r4/summary.md` have the full tables.
 - **Verification.** R3 verify reloaded 350 fits and 72 pretraining checkpoints and reproduced them exactly. R4 verify reproduced its 48 purged fits and the full report.
@@ -45,7 +45,7 @@ Rate pairs (held-out / transfer train): 2023 went from 262 / 259 to 275 / 271, a
 | gru_h3_player | 0.7410 | 0.7194 | 17 → 13 |
 | persistence | 0.8487 | 0.8414 | 19 → 19 |
 
-- **Champion.** The development champion changes from `boosted_tree_h3_destination` to `boosted_tree_h3_player`.
+- **Champion.** The development champion changes from `boosted_tree_h3_destination` to `boosted_tree_h3_player`. A later [GRU fine-tuning search](regular_season_rate_gru_tuning.md) moves the declared champion to a tuned `gru_pretrained_h3_player` (0.6978), a near-tie.
 - **Top of the table.** The top 12 variants are within 0.03 S of each other in both runs, so the ranking among them is not stable to this label change.
 - **Unchanged findings.**
   - Every rate-output model beats persistence by about 0.10–0.16.
