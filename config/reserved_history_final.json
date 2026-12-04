@@ -1,0 +1,55 @@
+{
+  "contract_version": "reserved-precutoff-history-v3-exact-alias-audit",
+  "declared": "2026-12-02: offline audited-input revision after transport recovery and discovery of combined raw stat-file names. Apply exact_composite_name_component_v1 only to four declared player/school/seasons, with exact CFBD full-name component, given-name prefix and full-school-roster uniqueness checks. Preserve frozen historical parsers/raw sources. A 76-record systematic comparison changes only Tulsa2022 from a matcher disagreement to accepted GP9, matching the prior accepted GP; no direct GP override. This is post-discovery data processing, not pre-registered. All2025 outcomes remain sealed.",
+  "dataset_dir": "data/processed/regular_season_rates/rates-v2",
+  "dataset_manifest_sha256": "c04e157cdb24423e4ecb201bbde1f08f58acadeffa3a2545136686e819354e67",
+  "base_labels": "data/processed/regular_season_participation/labels-v3/labels.jsonl",
+  "base_labels_sha256": "d7be3e20eb0dfda5f355d9f7204ee6e78d9163d8dbbef38c8ff1071ec831569e",
+  "acceptance_sha256": "02eac0fca986d53c90b1b76dc276ed15f010fea8e767cf19b69f34a350b7901c",
+  "sources_sha256": "1f6878af084213259eb726940692714e886375c4a4c2518969500c49998be997",
+  "reserved_year": 2025,
+  "history_years": [
+    2022,
+    2023,
+    2024
+  ],
+  "expected_examples": 592,
+  "inventory_dir": "data/processed/regular_season_participation/reserved-history-v3/inventory",
+  "evidence_dir": "data/processed/regular_season_participation/reserved-history-v3/evidence",
+  "raw_dir": "data/raw/regular_season_participation/official_reserved_history_v2_transport",
+  "output_dir": "data/processed/regular_season_rates/reserved-history-v3",
+  "validation": "Freeze all inventoried school/seasons before collection (an exhaustive sample, no top-ups or outcome-dependent selection). Use the unchanged original 300-record support minima and 98% agreement threshold. Do not waive a failed validation gate. StatCrew stays disabled.",
+  "collection": "Offline only: consume the pinned completed v2 transport-recovery ledger and cache. No network requests authorized for this correction pass. Preserve v1/v2 attempts and origin-denial handling.",
+  "workers": 24,
+  "recover_sandbox_proxy_failures": true,
+  "prior_attempt": "data/processed/regular_season_participation/reserved-history-v2/evidence/collection.json",
+  "prior_attempt_sha256": "ee034bef9a3041164c0369ce7292f6b1d65498383dbd924c8bbe77b8359a2f23",
+  "offline_only": true,
+  "name_alias_rule": "exact_composite_name_component_v1",
+  "expected_alias_keys": [
+    [
+      "4600403",
+      "Tulsa",
+      2022
+    ],
+    [
+      "4565318",
+      "Bowling Green",
+      2023
+    ],
+    [
+      "4600403",
+      "Tulsa",
+      2023
+    ],
+    [
+      "4565318",
+      "Bowling Green",
+      2024
+    ]
+  ],
+  "collection_ledger_source": "data/processed/regular_season_participation/reserved-history-v2/evidence/collection.json",
+  "collection_ledger_source_sha256": "ee034bef9a3041164c0369ce7292f6b1d65498383dbd924c8bbe77b8359a2f23",
+  "prior_completed_network_requests": 4756,
+  "prior_interrupted_requests_unknown": true
+}

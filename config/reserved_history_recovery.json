@@ -1,0 +1,27 @@
+{
+  "contract_version": "reserved-precutoff-history-v2-transport-recovery",
+  "declared": "2026-12-02: separately versioned transport recovery after the v1 audit. A public 2023 box page that received sandbox Tunnel 403 returned HTTP 200 outside the sandbox. Retry only cached transport failures using authorized network access; never retry origin HTTP 401/403/404. Scientific scope, original acceptance thresholds and exhaustive audit population are unchanged. Preserve the v1 attempt and sealed 2025 outcomes.",
+  "dataset_dir": "data/processed/regular_season_rates/rates-v2",
+  "dataset_manifest_sha256": "c04e157cdb24423e4ecb201bbde1f08f58acadeffa3a2545136686e819354e67",
+  "base_labels": "data/processed/regular_season_participation/labels-v3/labels.jsonl",
+  "base_labels_sha256": "d7be3e20eb0dfda5f355d9f7204ee6e78d9163d8dbbef38c8ff1071ec831569e",
+  "acceptance_sha256": "02eac0fca986d53c90b1b76dc276ed15f010fea8e767cf19b69f34a350b7901c",
+  "sources_sha256": "1f6878af084213259eb726940692714e886375c4a4c2518969500c49998be997",
+  "reserved_year": 2025,
+  "history_years": [
+    2022,
+    2023,
+    2024
+  ],
+  "expected_examples": 592,
+  "inventory_dir": "data/processed/regular_season_participation/reserved-history-v2/inventory",
+  "evidence_dir": "data/processed/regular_season_participation/reserved-history-v2/evidence",
+  "raw_dir": "data/raw/regular_season_participation/official_reserved_history_v2_transport",
+  "output_dir": "data/processed/regular_season_rates/reserved-history-v2",
+  "validation": "Freeze all inventoried school/seasons before collection (an exhaustive sample, no top-ups or outcome-dependent selection). Use the unchanged original 300-record support minima and 98% agreement threshold. Do not waive a failed validation gate. StatCrew stays disabled.",
+  "collection": "Copy the locally available v1 isolated cache into a new v2 cache; preserve v1 bytes. One explicit recovery pass for cached connection/proxy/DNS failures under authorized transport; no origin access-denial retries, no CFBD calls, and no scope change.",
+  "workers": 24,
+  "recover_sandbox_proxy_failures": true,
+  "prior_attempt": "data/processed/regular_season_participation/reserved-history-v1/evidence/stage2_summary.json",
+  "prior_attempt_sha256": "4258f1fcd99b676a63410c6c159b7ea2b0e5efba2a004af875346404a49ac969"
+}

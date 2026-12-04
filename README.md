@@ -4,7 +4,7 @@ CS230 research project to predict a transfer player's first-season opportunity a
 
 ## Start here
 
-**Current priority:** follow the [regular-season rate plan](docs/regular_season_rate_plan.md): first build and audit reliable regular-season appearances, then rerun the model and same-school pretraining comparisons on count/game and yards/game with auxiliary GP, then compare with the original regular-season forecasts. See the [configuration guide](config/README.md) and [planning contract](config/regular_season_rates.json). The [offline R1 inventory](docs/regular_season_participation.md) and [R1 official participation labels](docs/regular_season_participation_labels.md) are built and validated; the R2 fold/position support check, rate dataset and model runners remain pending. Preserve original results; 2025 stays reserved until the revised final-test freeze.
+**Current priority:** The [2025 outcome audit and one-time evaluation](docs/regular_season_rate_stage6_evaluation.md) are complete. All seven audit gates pass without waivers; all five frozen variants were scored on the same 432 positive-GP rate pairs out of 592 predicted candidates. Primary player-only GRU S=0.7000, secondary tree=0.7104; destination GRU/tree=0.6968/0.7057; persistence=0.8470 (lower is better). All declared paired intervals include zero. Models, settings and the [5,328 sealed predictions](docs/regular_season_rate_stage5_predictions.md) remain unchanged. Finish the course report and submission materials using these saved results; do not tune or rescore against test errors.
 
 1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.12.
 2. Run `uv sync` in this directory.

@@ -1,0 +1,361 @@
+{
+  "versions": {
+    "python": "3.12.5",
+    "numpy": "2.5.4",
+    "torch": "2.14.1",
+    "sklearn": "1.9.1"
+  },
+  "contract_version": "regular-season-rates-final-v1",
+  "status": "frozen",
+  "declared": "2026-12-02, Stage 4, before final fits or any 2025 outcomes/predictions. Development selection is optimistic; the near-tie does not establish a GRU win.",
+  "dataset_dir": "data/processed/regular_season_rates/rates-v2",
+  "reserved_history_dir": "data/processed/regular_season_rates/reserved-history-v3",
+  "budget_contract": "config/phase1.json",
+  "development_run": "outputs/regular_season_rates/rates_v2/development/run.json",
+  "tuning_run": "outputs/regular_season_rates/rates_v2/gru_tuning/run.json",
+  "prior_run": "outputs/regular_season_rates/rates_v2/augmentation/development/run.json",
+  "test_year": 2025,
+  "roles": {
+    "primary": "gru_pretrained_h3_player, tuned c8, unaugmented",
+    "secondary": "boosted_tree_h3_player, R3 c2",
+    "baseline": "persistence; no new settings",
+    "other_models": "Historical development context only, including original totals forecasts; no extra test ablations or original-forecast conversion."
+  },
+  "model_seeds": {
+    "primary": [
+      0,
+      1,
+      2
+    ],
+    "secondary": [
+      0
+    ],
+    "persistence": [
+      0
+    ]
+  },
+  "tree_seed_rule": "R3 tree predictions/durations identical across all three seeds; deterministic full-data HistGradientBoosting, no early stopping, seed0 only.",
+  "fine_tuning_settings": {
+    "hidden_size": 48,
+    "learning_rate": 0.0003,
+    "weight_decay": 0.1,
+    "encoder_learning_rate_multiplier": 0.1
+  },
+  "pretraining_settings": {
+    "hidden_size": 48,
+    "learning_rate": 0.0003,
+    "weight_decay": 0.01
+  },
+  "tree_settings": {
+    "max_leaf_nodes": 15,
+    "l2_regularization": 10.0
+  },
+  "duration_rule": "Per seed ceiling of arithmetic mean: two adopted c8 outer transfer durations, four base-c2 internal/outer pretraining durations, two selected tree durations. No 2025 selection or early stopping.",
+  "durations": {
+    "pretraining": {
+      "0": 30,
+      "1": 24,
+      "2": 44
+    },
+    "fine_tuning": {
+      "0": 66,
+      "1": 84,
+      "2": 88
+    },
+    "tree_iterations": {
+      "0": 42,
+      "1": 42,
+      "2": 42
+    }
+  },
+  "expected_counts": {
+    "transfer_rate_pairs": 894,
+    "transfer_gp_labels": 897,
+    "pretraining_rate_pairs": 12774,
+    "reserved_inputs": 592
+  },
+  "eligibility": "Frozen retrospective-v1 transfer IDs, QB/RB/WR/TE, all592 candidates retained regardless of input coverage; transfer train outcomes2021-24, same-school2014-24. August1 00UTC cutoff; histories -3,-2,-1. No future outcomes used as inputs.",
+  "source_horizon": "CFBD regular-season numerators; complete official participation with CFBD regular game IDs includes conference championships; bowls/playoffs excluded. Unmatched game horizons and ambiguous identity stay unknown. StatCrew disabled. Preserve existing accepted-label hash and its historical waivers only for training.",
+  "input_schema": {
+    "history_slot_fields": [
+      "count",
+      "yards",
+      "games_played",
+      "count_per_game",
+      "yards_per_game"
+    ],
+    "history_order": [
+      -3,
+      -2,
+      -1
+    ],
+    "flat_history": "3 slots x 5 fields, slot-major, oldest first; sequence view is 3 x 5",
+    "destination_fields": [
+      "netPassingYards",
+      "passAttempts",
+      "rushingYards",
+      "rushingAttempts",
+      "playVolume",
+      "passFraction"
+    ],
+    "targets": [
+      "count_per_game",
+      "yards_per_game",
+      "games_played"
+    ],
+    "totals": [
+      "count",
+      "yards"
+    ],
+    "position_counts": {
+      "QB": [
+        "ATT",
+        "YDS"
+      ],
+      "RB": [
+        "CAR",
+        "YDS"
+      ],
+      "WR": [
+        "REC",
+        "YDS"
+      ],
+      "TE": [
+        "REC",
+        "YDS"
+      ]
+    },
+    "games_max": 14,
+    "games_max_rule": "NCAA 12-game regular-season cap + Hawaii exemption + conference championship; fixed before every cutoff, never the realized outcome",
+    "missing_values": "null with false masks; unknown GP never zero; GP=0 masks both rates",
+    "reserved": "outcome_label_reserved rows expose no totals, GP or rates"
+  },
+  "model_protocol": {
+    "inputs": "Player-only3x13 sequence + position/missing-history branch. No destination context, augmentation or portal/share features.",
+    "transforms": "GRU history/targets: position moments on permitted same-school corpus; tree: transfer training only. Fit once per boundary, save full metadata. GP log1p. No test moments.",
+    "loss": "Masked Huber delta1, target weights[0.5,0.5,0.1]; supervised rows have accepted GP; GP0 rates masked. AdamW as pinned implementation; batch64, CPU1 deterministic, max100000parameters.",
+    "initialization": "Fresh base-c2 pretrain, transfer only encoder/position/missing-history weights; fresh fusion/heads and optimizer at c8 settings. All layers fine-tuned.",
+    "prediction": "count/G>=0, yards/G unbounded, GP expm1 clipped[0,14]. Ratex12 is display-only12-game pace; never realized totals."
+  },
+  "metrics": {
+    "primary": "Equal mean over4positions x2targets of MAE / position training rate SD ddof0 on complete training pairs. Mean seed errors, never an averaged-prediction ensemble.",
+    "secondary": "Raw per-position count/G,yards/G MAE/RMSE for each seed and GP MAE on all verifiedGP including0; report seed score SD ddof0.",
+    "uncertainty": {
+      "comparison": "primary minus secondary",
+      "groupings": [
+        "athlete",
+        "destination"
+      ],
+      "repetitions": 1000,
+      "rng_seed": 0,
+      "interval": "95 percentile; paired cluster resampling, equal positions, seed-mean absolute errors. At least95%draws must include all positions or fail. Conditional on selected models; excludes tuning uncertainty."
+    },
+    "sensitivities": [
+      "Exclude numerator_disagreement from scoring and training scales only; do not retrain",
+      "At least one verified historyGP",
+      "All three historyGP",
+      "Each accepted outcome verification tier, identical training scales; undefined without allpositions"
+    ],
+    "coverage": "All candidate and scoring counts by position, history support and outcome verification tier. Sensitivity without all4positions has score null with support flag/counts; primary missing a position fails."
+  },
+  "outcome_validation": {
+    "population": "2025candidate school/seasons only; all592 IDs reported including unknowns",
+    "strata": "2025 only, postseason_team true/false,5school/seasons perstratum then deterministic topups using originalhashseed",
+    "minimum_player_records": {
+      "total": 300,
+      "gp_1_to_3": 20,
+      "no_label_production": 20,
+      "gp_at_least_12": 50,
+      "postseason_team": 100
+    },
+    "required_exact_agreement": 0.98,
+    "zero_gp": "Every accepted GP0 independently audited against full roster and all regular game participation; no nonzero numerator",
+    "sources": "Existing pinned WMT/official-report/boxscore implementation and reviewed history name aliases; no newprovider or alias methods without recording protocol amendment before model errors. StatCrew disabled."
+  },
+  "outcome_audit_interface": "A separately reviewed, hash-bound audit under this contract is required later. Outcome-only records: example_id,targets,target_mask,totals,totals_mask,numerator_disagreement,verification_tier. Exact592IDs including unknowns. Evidence artifacts and labels SHA256 required. No historical waiver extension. See Stage4 documentation.",
+  "required_outcome_gates": [
+    "rules_frozen_before_test_errors",
+    "horizon_and_identity_audited",
+    "validation_support_met",
+    "validation_agreement_met",
+    "zero_gp_audit_passed",
+    "statcrew_disabled",
+    "numerators_audited"
+  ],
+  "search_accounting": "12hyperparameter settings perGRUvariant plus3fixed augmentation interventions at adopted player configuration; all negative stages and historical grids reported separately. No further tuning.",
+  "compute": "Chain all retries/failures. Development12h ledger starts1.3732186627891376; final3h includes refit, prediction and scoring. Stage4 rehearsal is procedural validation, not additional model selection.",
+  "checkpoint_lineage": {
+    "pretraining": [
+      {
+        "year": 2023,
+        "seed": 0,
+        "duration": 43,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/development/pretraining/gru_c2_2023_internal_s0.pt",
+        "checkpoint_sha256": "db9397a6fd75b21026f7a19dbeb6dd15f0a98ffc1ecd520b035ad0dd180c3efd",
+        "internal": true
+      },
+      {
+        "year": 2023,
+        "seed": 0,
+        "duration": 25,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/development/pretraining/gru_c2_2023_outer_s0.pt",
+        "checkpoint_sha256": "e089b272ea19fd0bbcbedb952ed200f5f9be612ac05f2a50891b79dbaf9d364a",
+        "internal": false
+      },
+      {
+        "year": 2023,
+        "seed": 1,
+        "duration": 27,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/development/pretraining/gru_c2_2023_internal_s1.pt",
+        "checkpoint_sha256": "f96c0a443f71308f3aa699c9bf1d9a8a7fdfbbacaaeedb53599fd52af8a792e0",
+        "internal": true
+      },
+      {
+        "year": 2023,
+        "seed": 1,
+        "duration": 23,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/development/pretraining/gru_c2_2023_outer_s1.pt",
+        "checkpoint_sha256": "33eb5f17dd9cf65ad84520625a19f14db1d18948cbf992d9cbeb76b4ae46c9a0",
+        "internal": false
+      },
+      {
+        "year": 2023,
+        "seed": 2,
+        "duration": 35,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/development/pretraining/gru_c2_2023_internal_s2.pt",
+        "checkpoint_sha256": "9616b0f62a7fc71caf75426ffdc8034ae1f569a0d36342f8a56fc0a84cd89143",
+        "internal": true
+      },
+      {
+        "year": 2023,
+        "seed": 2,
+        "duration": 47,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/development/pretraining/gru_c2_2023_outer_s2.pt",
+        "checkpoint_sha256": "aa2b560f691e7b8c4a28617e9f198fead57400c9fe0d9497f5f383b4f627008b",
+        "internal": false
+      },
+      {
+        "year": 2024,
+        "seed": 0,
+        "duration": 25,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/development/pretraining/gru_c2_2024_internal_s0.pt",
+        "checkpoint_sha256": "9b0321e0313e1937c25bfd32ffbcef8d29e16ca5c756b745d1df95635372151f",
+        "internal": true
+      },
+      {
+        "year": 2024,
+        "seed": 0,
+        "duration": 26,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/development/pretraining/gru_c2_2024_outer_s0.pt",
+        "checkpoint_sha256": "564e3bac79d69dcb8ccdeaa130fb7a277f4a7b29722858543f7028c325ba9da3",
+        "internal": false
+      },
+      {
+        "year": 2024,
+        "seed": 1,
+        "duration": 23,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/development/pretraining/gru_c2_2024_internal_s1.pt",
+        "checkpoint_sha256": "d2924949c04964ac8a03e5c6cf226029716c2b088ccfd5b71ef1293c3c2b5916",
+        "internal": true
+      },
+      {
+        "year": 2024,
+        "seed": 1,
+        "duration": 22,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/development/pretraining/gru_c2_2024_outer_s1.pt",
+        "checkpoint_sha256": "61dc242b6f421b60a302531798fa666825c1a0140de6370d37028186aa31b630",
+        "internal": false
+      },
+      {
+        "year": 2024,
+        "seed": 2,
+        "duration": 47,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/development/pretraining/gru_c2_2024_internal_s2.pt",
+        "checkpoint_sha256": "e90b3f5b9599e1bbeee21a24dbb46e4f5e073788c8b49e6a4eedf7c34d8d656a",
+        "internal": true
+      },
+      {
+        "year": 2024,
+        "seed": 2,
+        "duration": 47,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/development/pretraining/gru_c2_2024_outer_s2.pt",
+        "checkpoint_sha256": "c04a74abac5ac26f22f75761741d120c76c4baf0377a013d11292ae9375db619",
+        "internal": false
+      }
+    ],
+    "fine_tuning": [
+      {
+        "year": 2023,
+        "seed": 0,
+        "duration": 65,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/gru_tuning/checkpoints/gru_pretrained_h3_player_c8_2023_s0.pt",
+        "checkpoint_sha256": "aea7788edba206b952349e07a767aec028d3d1f3604655751916aeb03b9a1d72"
+      },
+      {
+        "year": 2023,
+        "seed": 1,
+        "duration": 94,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/gru_tuning/checkpoints/gru_pretrained_h3_player_c8_2023_s1.pt",
+        "checkpoint_sha256": "65720b073a434202e6f064e58c81c8181d7d979cd59ecbb539001998f568e55b"
+      },
+      {
+        "year": 2023,
+        "seed": 2,
+        "duration": 88,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/gru_tuning/checkpoints/gru_pretrained_h3_player_c8_2023_s2.pt",
+        "checkpoint_sha256": "8c49674f752bfe863ef4d993f6122a1ff8d28adb19084d9b93770a163825f88e"
+      },
+      {
+        "year": 2024,
+        "seed": 0,
+        "duration": 67,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/gru_tuning/checkpoints/gru_pretrained_h3_player_c8_2024_s0.pt",
+        "checkpoint_sha256": "ebc2b1d14eeb4d7fc9c7c3813aa2208b6bdd6828a6b5ebecc319846811b7a8dc"
+      },
+      {
+        "year": 2024,
+        "seed": 1,
+        "duration": 74,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/gru_tuning/checkpoints/gru_pretrained_h3_player_c8_2024_s1.pt",
+        "checkpoint_sha256": "5cc522ce20c6f23a9035fcbf01e083f0915586b171193ae3f35c9b7350e2ffeb"
+      },
+      {
+        "year": 2024,
+        "seed": 2,
+        "duration": 88,
+        "checkpoint": "outputs/regular_season_rates/rates_v2/gru_tuning/checkpoints/gru_pretrained_h3_player_c8_2024_s2.pt",
+        "checkpoint_sha256": "23c363f6320596abeb9b706ca6fcb1ad0615c871a6d6a50b6990b46b0d270a15"
+      }
+    ]
+  },
+  "pinned_inputs": {
+    "config/regular_season_rates_dev_v2.json": "ae1c001099ec40c4cba5cd60abe057f130b978ac48c0b790efb9f27905d35cb2",
+    "config/phase1.json": "297c6ed9d50a58b0e53ccaaee2560b72f574a1476db330585fa1f762c8404750",
+    "uv.lock": "5dc3809ab05c4aa1bafd2471b089b01dc51ac7ec95308af98ceb572173847eb0",
+    "data/processed/regular_season_rates/rates-v2/manifest.json": "c04e157cdb24423e4ecb201bbde1f08f58acadeffa3a2545136686e819354e67",
+    "outputs/regular_season_rates/rates_v2/development/run.json": "ffee1295545a8e13c0a60bde726543a8da23aaeeef0dd3274260ef746f149d2a",
+    "outputs/regular_season_rates/rates_v2/development/verification.json": "0dcf8b6cfc0294cfa8c6e423557efe30cb23b9b1423d3e99fe2feac5a0890d5b",
+    "outputs/regular_season_rates/rates_v2/gru_tuning/run.json": "0242ea7a95674216fdf5a9be18ae9bf9f29fdfd9bbbb0d78f064ebaea82bb960",
+    "outputs/regular_season_rates/rates_v2/gru_tuning/report.json": "e8ccde82c7e659c457848fa294b11dc2a33ec8b17c56601133294cdff2326460",
+    "outputs/regular_season_rates/rates_v2/gru_tuning/predictions.jsonl": "e96bb295777c6987204f58ddc5a67231da6e648eb3d55373737e43335323e77d",
+    "outputs/regular_season_rates/rates_v2/gru_tuning/verification.json": "dda9fd07d147545bac1310088a0552d427e3a9ccb752faa6f8ad67df08eb170f",
+    "outputs/regular_season_rates/rates_v2/random_split_80_20_tuned/run.json": "781c2bce3c225c360b81bef4ba08a676b55b3aa86b16b0bcedaf01222b735a11",
+    "scripts/run_rates_final.py": "267a3bd2e93d6f04af576169604e917443bcc198fd5ad86eacde7a29abb48c78",
+    "scripts/run_rates_gru_tuning.py": "9e5c0a78a9544fb99960f83fc567fdd8773757c520cfc416360b9fb89d2d7b11",
+    "scripts/run_rates.py": "f7a82e6ebabfa49d04c88937ad57d9c6b2dc2081e9fb442f01c160b95f22357a",
+    "scripts/rate_models.py": "4240b1c9e1799880926eee608b6cde2348c51cb74ba9ae8314d55e69f55287ef",
+    "scripts/phase2_models.py": "fa45c921a60d4dd6e0396f207b0b2ea40c4adae9ba6621a3d9c18202a9b0553c",
+    "scripts/run_phase5.py": "1f0b69a0310a775587ae26a7f68b5d4b84ddad7ca6c3a4cd7ea86845105dd0f3",
+    "config/regular_season_rates_augmentation.json": "3f9a296f9db8bd555eb5fb0b9dfe6df669f587e05e88106673e3927c99e9a77c",
+    "config/participation_acceptance.json": "02eac0fca986d53c90b1b76dc276ed15f010fea8e767cf19b69f34a350b7901c",
+    "config/participation_sources.json": "1f6878af084213259eb726940692714e886375c4a4c2518969500c49998be997",
+    "data/processed/regular_season_rates/rates-v2/flat.jsonl": "940467ec12342af62474db529e6cc8dd61b9db3497f3739bb9c8642c14d1930b",
+    "data/processed/regular_season_rates/reserved-history-v3/manifest.json": "aa20e5d97776d74111f9826c60ce7124354762c52b2c76c1d1b607c8d83e0017",
+    "data/processed/regular_season_rates/reserved-history-v3/flat.jsonl": "ce29206204dd0053334ef4498aa3b9bad1da27ac3fc73b0f6fb3ab9cceac6b1c",
+    "outputs/regular_season_rates/finalization/stage2_2026_12_02/verification.json": "862a71e2783297ebff574f9c9796e590e629400ccac76b83319432c4921106db",
+    "outputs/regular_season_rates/rates_v2/augmentation/development/run.json": "a16c12abdc4fd18f87836fb38d242422715601e646b8d8d2bb7fc1a8cfb0fecb",
+    "outputs/regular_season_rates/rates_v2/augmentation/development/report.json": "1cb5c38d7d63522c2c060fba72ab707d793324d6ec4b671f73d3010055717ef8",
+    "outputs/regular_season_rates/rates_v2/augmentation/development/verification.json": "d272aecd5e0dfbc15677f3053907985b7d9175a42b24176fbf674ff338cc31bd",
+    "outputs/phase5/development/frozen_contract.json": "8f9a88c03c78a7f21a88b0f1fd97884e9b6938d55fb55ab8440ecd49e238a32d"
+  }
+}
