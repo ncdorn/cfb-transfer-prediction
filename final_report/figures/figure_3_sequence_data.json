@@ -1,0 +1,116 @@
+{
+  "source": "outputs/regular_season_rates/rates_v2/r4/report.json",
+  "sha256": "e0207b6d7b7956587e74509a5bcf99fb9650c832f079c92227d21377577a493a",
+  "verification": "outputs/regular_season_rates/rates_v2/r4/verification.json",
+  "years": [
+    2023,
+    2024
+  ],
+  "rate_pairs": [
+    275,
+    348
+  ],
+  "bootstrap_draws": 1000,
+  "rows": [
+    {
+      "context": "player",
+      "initialization": "Scratch",
+      "key": "gru_h3_player_minus_mlp_h3_player",
+      "scores": {
+        "gru": 0.7194067529083042,
+        "mlp": 0.7449247833501698
+      },
+      "groups": {
+        "athlete": {
+          "difference": -0.02551803044186563,
+          "interval": [
+            -0.04680509219126094,
+            -0.005115209251219424
+          ]
+        },
+        "destination": {
+          "difference": -0.02551803044186564,
+          "interval": [
+            -0.048121323378652665,
+            -0.0033680564420082337
+          ]
+        }
+      }
+    },
+    {
+      "context": "player",
+      "initialization": "Pretrained",
+      "key": "gru_pretrained_h3_player_minus_mlp_pretrained_h3_player",
+      "scores": {
+        "gru": 0.7105586000906244,
+        "mlp": 0.7136618102584524
+      },
+      "groups": {
+        "athlete": {
+          "difference": -0.0031032101678280426,
+          "interval": [
+            -0.017006201183091645,
+            0.010545981583878664
+          ]
+        },
+        "destination": {
+          "difference": -0.00310321016782804,
+          "interval": [
+            -0.017223319660101717,
+            0.010212497487747097
+          ]
+        }
+      }
+    },
+    {
+      "context": "destination",
+      "initialization": "Scratch",
+      "key": "gru_h3_destination_minus_mlp_h3_destination",
+      "scores": {
+        "gru": 0.7230432857127818,
+        "mlp": 0.7394145043308731
+      },
+      "groups": {
+        "athlete": {
+          "difference": -0.016371218618091335,
+          "interval": [
+            -0.02713956275452294,
+            -0.005523947737008199
+          ]
+        },
+        "destination": {
+          "difference": -0.01637121861809134,
+          "interval": [
+            -0.02876576698306614,
+            -0.0051153213052138
+          ]
+        }
+      }
+    },
+    {
+      "context": "destination",
+      "initialization": "Pretrained",
+      "key": "gru_pretrained_h3_destination_minus_mlp_pretrained_h3_destination",
+      "scores": {
+        "gru": 0.7133157425350778,
+        "mlp": 0.7159058184721443
+      },
+      "groups": {
+        "athlete": {
+          "difference": -0.0025900759370664633,
+          "interval": [
+            -0.013518424087895546,
+            0.008348519506312647
+          ]
+        },
+        "destination": {
+          "difference": -0.002590075937066464,
+          "interval": [
+            -0.013298092567556596,
+            0.008863901845111918
+          ]
+        }
+      }
+    }
+  ]
+}

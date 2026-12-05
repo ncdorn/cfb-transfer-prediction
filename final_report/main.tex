@@ -1,0 +1,171 @@
+\documentclass{article}
+
+% CS230 project report template, built on the official NeurIPS 2026 style file.
+% Keep the [final] option: it prints the author block and omits line numbers.
+% natbib is loaded by the style file; this makes citations numeric, e.g. [1, 2].
+% Remove the next line for author-year citations, e.g. (Vaswani et al., 2017).
+\PassOptionsToPackage{numbers,compress}{natbib}
+\usepackage[final]{neurips_2026}
+
+% to avoid loading the natbib package, add option nonatbib:
+%    \usepackage[final,nonatbib]{neurips_2026}
+
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage[hidelinks]{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{amsmath}       % aligned model and loss equations
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage{xcolor}         % colors
+\usepackage{graphicx}       % figures
+% Page limit for the main content, used in the text below. Update it here only.
+\newcommand{\pagelimit}{5}
+
+\title{Forecasting College Football Transfers' First-Season Production}
+
+% Use \And between authors to let LaTeX decide where to break the line, and
+% \AND to force a line break at that point.
+\author{%
+  Nicholas Dorn \\
+  \texttt{ndorn@stanford.edu} \\
+  \And
+  Reese Dunne \\
+  \texttt{radunne@stanford.edu} \\
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Recruiting decisions depend in part on how well a transfer's past production predicts performance at a new school. We forecast first-season regular-season production per game from up to three prior seasons and evaluate the contribution of the destination team's previous-season statistics. We compare gated recurrent units (GRUs) and flattened-history multilayer perceptrons (MLPs) with tabular baselines. We pretrain the neural models on 12,774 same-school examples with per-game labels and fine-tune them on 894 transfer examples with both rates observed. On a frozen 2025 test of 432 transfers with verified participation, the pretrained player-only GRU achieves a normalized mean absolute error of 0.700. The persistence baseline scores 0.847. All four learned pipelines improve on that baseline in point estimates. Paired intervals include zero for the GRU--tree difference and for the differences between models with and without destination context. Pretraining yields clearer gains for MLPs than for GRUs on the development folds. These retrospective forecasts describe production in games a transfer plays.
+\end{abstract}
+
+\section{Introduction}
+Transfers between Football Bowl Subdivision (FBS) schools in our data increased from 732 in 2021 to 2,261 in 2025 as eligibility rules changed \cite{ncaa2021transfer,ncaa2024transfer}. Recruiting programs must assess how much of a player's prior production will carry over to a new roster. Studies of transfer destinations and aggregate performance offer limited guidance on individual forecasts.
+
+We forecast yards per game and one position-specific count per game during the first regular season after transfer. The count is pass attempts for quarterbacks (QB) and carries for running backs (RB). For wide receivers (WR) and tight ends (TE) it is receptions. The GRU and MLP receive the same inputs from up to three prior seasons, with missing observations masked. We test whether recurrent processing improves forecasts and whether the destination team's previous-season profile adds information beyond the player's record.
+
+Only 894 transfers before 2025 have both rate labels. To exploit a larger set of next-season outcomes, we first train the player encoder on athletes who remain at the same school. Among 432 transfers in 2025 with verified participation and both rate labels, the pretrained player-only GRU reduces normalized error by 17.4\% relative to persistence. Its difference from the player-only tree remains uncertain.
+
+\section{Related work}
+\label{sec:related}
+\textbf{Transfer forecasting.} College football studies have compared performance by transfer status \cite{kovar2024transfers} and traced the flow of talent between programs \cite{pifer2026transfer}. Others examine the tiers of schools that players join \cite{he2026portal}. Forecasting an individual player's production at a new school is closer to the task Dinsdale and Gallagher study in soccer \cite{dinsdale2022transfer}. Their neural model combines player representations with team style and league strength. Bayesian updates help them represent players with few observations. Their event-level data give a finer picture of the destination than our season aggregates allow, and their training set combines transfers with players who remain at the same club. Along those lines, we use earlier same-school transitions for pretraining and then fine-tune on transfers.
+
+\textbf{Sequence and tabular models.} Sun et al. found that the strongest LSTM architecture for forecasting baseball home runs varied by season. Linear regression remained competitive in 2018 \cite{sun2022mlblstm}. Comparisons on broader tabular benchmarks also make a case for testing trees \cite{grinsztajn2022tree} alongside neural architectures \cite{gorishniy2021revisiting}. We compare both families of models on transfers and give the GRU and MLP the same history to control for differences in available inputs.
+
+\section{Dataset}
+\label{sec:data}
+We obtained portal records and statistics from CollegeFootballData (CFBD) \cite{cfbd}. Its terms permit model training and derived outputs and prohibit standalone redistribution of raw data. The data have no open-data license. We retain private raw snapshots with their source URLs and hashes. A transfer qualifies only if both FBS rosters uniquely identify the same athlete. The portal and roster positions must agree and the portal entry must precede August~1 at 00:00 UTC of the outcome year. This cutoff dates portal entry. The records do not establish when each destination became known, so we interpret destination-aware forecasts retrospectively. Outcome totals come from observed statistics or from reconciling player box scores with team totals. Missing values remain unknown unless that reconciliation verifies them.
+
+The cohort contains 1,799 transfer examples from 1,547 athletes over 2021--2025 alongside 17,860 same-school examples from 8,922 athletes with 2014--2024 outcomes. To calculate both rates, we require complete production totals and verify that the number of games played is at least one. This leaves 894 pre-2025 transfers and 12,774 same-school examples.
+
+\textbf{Participation audit.} We matched official school participation records to CFBD identities and regular-season schedules. We included conference championships and excluded bowls and playoffs. The stratified historical audit found exact agreement between reconstructed game counts and season records in 641 of 645 comparisons, and we masked unknown or conflicting participation. The expanded development dataset (rates-v2) required two audit waivers. One concerned the timing of the expansion because we had already inspected errors from earlier models.
+
+We sealed the 2025 predictions before auditing outcomes under fixed rules. The audit met all prespecified requirements without waivers. For example, the protocol required at least 300 comparisons of season records with game-level counts and at least 98\% exact agreement. The counts agreed in 304 of 310 comparisons (98.1\%). Of the 592 candidates for whom we made predictions, 432 (73.0\%) had verified participation and both per-game outcomes. Participation remained unknown for 159 players. One player had a verified count of zero games and therefore no per-game rate.
+
+\textbf{Inputs and splits.} For each season we record the position-specific count and yardage along with games played and both per-game rates. Each value has an observation mask. Roster flags and season offsets preserve information about missing seasons. For the destination we use the prior season's net passing yards and pass attempts as well as rushing yards and attempts. Play volume and pass fraction complete the team profile. Table~\ref{tab:folds} shows which seasons enter each fold. We fit every transformation within its training boundary and use only earlier outcomes for internal validation.
+
+We center and scale observed values using the training data permitted for each feature. We then fill masked entries with zero on the standardized scale. The mask distinguishes this placeholder at the training mean from an observed value.
+
+\begin{table}[htbp]
+\centering
+\caption{Outer splits with counts of complete rate pairs. Pretraining outcome years precede the held-out season.}
+\label{tab:folds}
+\begin{tabular}{lrrrr}
+\toprule
+Held out & Transfer training & Train pairs & Held-out pairs & Pretraining \\
+\midrule
+2023 development & 2021--2022 & 271 & 275 & 2014--2022 \\
+2024 development & 2021--2023 & 546 & 348 & 2014--2023 \\
+2025 test & 2021--2024 & 894 & 432 & 2014--2024 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{figures/figure_overview.pdf}
+\caption{Transfer forecasting design. Panels (a)--(c) show the feature cutoff, chronological splits and test coverage. Panels (d)--(e) show which weights carry over from same-school pretraining and where the optional destination encoder enters the GRU model. Training counts refer to the final refit. GP denotes games played.}
+\label{fig:overview}
+\end{figure}
+\section{Methods}
+\label{sec:methods}
+\textbf{Architecture.} Figure~\ref{fig:overview} links the chronological evaluation to the training procedure. A one-layer GRU reads the three calendar slots in order \cite{cho2014gru}. The MLP receives the same values and masks in a single flattened input. Position-specific heads \cite{caruana1997multitask} predict count and yards per game. An auxiliary output predicts $\log(1+G)$ for games played ($G$, abbreviated GP in the results). We select each architecture separately, so differences between them cannot be attributed to chronology alone.
+
+Let $x_t$ denote one season's features and $p$ the position. The GRU's gates control which earlier information persists in $h_t=\operatorname{GRU}_{\theta}(x_t,h_{t-1})$. We add a learned position encoding to form $u=h_3+E(p)$. When no prior statistics are observed, a shared learned vector replaces $u$. This gives the position-specific head a trainable input for players whose histories contain no measured production. For destination-aware models, a separate encoder produces $v=\operatorname{MLP}_{d}(d)$ from the team profile. A fusion MLP feeds the position head from $u$ in player-only models or $[u;v]$ in destination-aware models. The flattened MLP sees fixed season slots at once instead of sharing recurrent weights across them.
+
+\textbf{Training and pretraining.} For the outputs count/game, yards/game and $\log(1+G)$, let $\tilde y_{ik}$ and $\hat{\tilde y}_{ik}$ denote the standardized target and prediction for player $i$ and output $k$. Each output contributes to the training objective only when its label is observed. We minimize the weighted sum of masked Huber losses \cite{huber1964robust}:
+\begin{equation}
+\mathcal L=\sum_{k=1}^{3}w_k\frac{\sum_i m_{ik}\ell_1(\tilde y_{ik}-\hat{\tilde y}_{ik})}{N_k},
+\qquad N_k=\sum_i m_{ik},\qquad w=(0.5,0.5,0.1).
+\label{eq:loss}
+\end{equation}
+We sum over each minibatch and set $m_{ik}=1$ only for observed labels. If $N_k=0$ we omit that target from the loss. Huber loss grows quadratically up to a residual magnitude of one and linearly thereafter. Large errors still contribute to training while exerting less influence than under squared loss. The smaller GP weight gives priority to the two rates. We estimate neural history and target moments from eligible same-school training examples and destination moments from transfer training examples. We use AdamW \cite{loshchilov2019adamw} with batches of 64. Before refitting we select training durations using internal rate validation with a patience of 20 epochs. We compare networks with fewer than 100,000 parameters across three seeds.
+
+During pretraining the model predicts the following season for players who stay at their school. Only outcomes before the fold boundary are eligible. We carry the player encoder and its position and missing-history parameters into fine-tuning. We initialize the destination and fusion layers and the output heads afresh. The final transfer training set supplies 897 GP labels and 894 complete rate pairs. Models trained from scratch receive the same inputs and transformations.
+
+\textbf{Selection.} We first tried three settings per variant and then examined 12 settings per GRU variant on the same development folds. Both selected pretrained GRUs have width 48 and weight decay 0.1. Their encoder learning rate is one tenth of the rate for new layers. For the new layers we use $3\times10^{-4}$ in the player-only model and $10^{-3}$ in the destination-aware model. Several choices varied together in this search. For each seed we averaged the durations selected on the development folds and rounded up for the final refit. We used no 2025 outcomes for early stopping. Neither history truncation nor input noise met the fixed adoption rule. Expanded augmented pretraining also fell short, so we used no augmentation in the final models.
+
+\textbf{Baselines and controls.} Persistence uses the most recent observed rate for each target or the transfer-training position median when none exists. We also fit ridge regression with an L2 penalty and histogram gradient boosting that adds regression trees to reduce the remaining loss. These models use one or three history seasons with and without destination context. A matched totals control predicts season totals and divides by separately forecast games played. We implement neural networks in PyTorch \cite{paszke2019pytorch} and tabular models in scikit-learn \cite{pedregosa2011sklearn}.
+
+\section{Experiments and Results}
+\label{sec:results}
+\textbf{Evaluation.} For each position and rate target we divide mean absolute error (MAE) by the corresponding transfer-training standard deviation. The primary score $S$ averages these errors with equal weight for both rates and all positions. Every model is scored on the same rows and scales. We weight the 2023 and 2024 folds equally for development selection. For neural models we score each seed separately and average the errors. We estimate paired differences with 1,000 athlete-cluster bootstrap draws and a separate bootstrap clustered by destination school. We report whether both 95\% intervals exclude zero. These intervals are conditional on the selected settings and omit uncertainty from the search. We froze the models and training durations before evaluating 2025 once.
+
+\textbf{Pretraining and sequence modeling.} On the rates-v2 development folds, pretraining reduced $S$ by 0.0313 for the player-only MLP and by 0.0235 for the MLP with destination context. Both clustering schemes gave intervals that excluded zero for each comparison. The corresponding GRU reductions in error were smaller (0.0088 and 0.0097). Both 95\% intervals included zero, so the data are also consistent with no improvement from pretraining. When trained from scratch the GRUs outperformed the flattened MLPs by 0.0255 without destination context and 0.0164 with it. After pretraining both gaps fell below 0.004 and their intervals included zero. Reversing histories with at least two observed seasons produced no reliable increase in error. That test leaves open how much the models use season order.
+
+The expanded search lowered development $S$ from 0.7106 to 0.6978 for the pretrained player-only GRU and from 0.7133 to 0.7009 for the destination GRU. Both models improved in each development year and the paired intervals for the changes fell below zero under both clustering schemes. Using the same rows to choose settings and measure improvement makes these estimates optimistic. GRUs trained from scratch retained their original settings. We also removed held-out athletes from both training corpora. Pretraining still lowered point estimates in all four rates-v2 comparisons, although several intervals included zero.
+
+\textbf{Frozen 2025 test.} All four learned pipelines scored below persistence on the 432 transfers with complete rate pairs (Table~\ref{tab:test}). The primary GRU scored 0.7000 against 0.8470 for persistence, a 17.4\% reduction in error. We did not prespecify paired intervals against persistence. The primary GRU scored $0.0104$ lower than the player-only tree (GRU minus tree, athlete-cluster interval $[-0.0355,0.0099]$). The destination-aware minus player-only difference for GRUs was $-0.0032$ with an athlete-cluster interval of $[-0.0184,0.0116]$. For trees the difference was $-0.0046$ with an interval of $[-0.0221,0.0128]$. All three intervals also included zero under school clustering. They establish neither equivalence nor a clear advantage from destination context. The destination comparisons are descriptive because the selected pipelines used different training settings. We applied no multiplicity adjustment.
+
+For the primary GRU, mean absolute error in passing yards per game was 69.4 for quarterbacks. The corresponding rushing error was 21.7 for running backs. Receiving errors averaged 16.0 for wide receivers and 7.7 for tight ends. The destination GRU had the lowest aggregate score and more variation across seeds than the primary GRU (standard deviations of 0.0179 and 0.0048, respectively). On the 433 verified GP labels the primary GRU had a mean absolute error of 2.62 games and the secondary tree had an error of 3.03 games.
+
+\begin{table}[htbp]
+\centering
+\caption{Frozen 2025 rate score on the same 432 transfers, with lower scores indicating better performance. Neural scores average errors over three seeds. Primary and secondary pipelines were designated before testing.}
+\label{tab:test}
+\begin{tabular}{lr}
+\toprule
+Pipeline & Normalized MAE $S$ \\
+\midrule
+Persistence & 0.8470 \\
+Pretrained player-only GRU (primary) & 0.7000 \\
+Player-only tree (secondary) & 0.7104 \\
+Pretrained destination GRU & 0.6968 \\
+Destination tree & 0.7057 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Targets and context.} Predicting rates directly lowered development $S$ by about 0.14--0.16 relative to the matched neural controls that predict totals and divide by forecast games played. An error in forecast games changes the denominator and may explain part of the gap. This comparison evaluates only per-game forecasts. Adding destination context gave no consistent gain in development and raised error by 0.0201 for the three-season tree. The six team features describe last season's offense and give no direct measure of competition for playing time on the current roster.
+
+\textbf{Optimization and limits.} Internal validation selected just one epoch for some GRUs trained from scratch in the original search. Slower encoder updates sometimes led to longer selected durations. Such short runs raise the possibility of underfitting, although training duration alone cannot establish it. Repeated searches on the same folds also favor settings that happen to work well on those seasons. Our comparisons cannot separate that effect from better optimization. The larger pretraining corpus is one possible explanation for the smaller gap between GRUs and MLPs after pretraining. 
+
+The test covers one season and only transfers with complete rates and verified positive participation. Freezing the test protected it from model selection. The development comparisons still reflect our decision to expand label coverage after seeing earlier results. Differences in cohort composition limit the interpretation of error by history completeness or source tier. A verified transfer can lack recorded statistics in all three prior seasons. Such a record leaves prior playing experience unknown. In that case the player-only GRU can distinguish positions but cannot distinguish players within a position.
+
+\section{Conclusion and Future Work}
+Players who stayed at their schools supplied enough next-season examples to improve MLP forecasts on the transfer development folds. For pretrained GRUs the clearest improvement came when we expanded the search over training settings. On the frozen test the destination GRU had the lowest observed error. The paired intervals leave uncertainty about the value of destination features and about the difference between the primary GRU and the player-only tree. The forecasts estimate production per game for transfers who play. Estimating the causal effect of school choice would require a different study design.
+
+A forecast that a recruiting staff could use on August~1 would require dated rosters and a record of when each transfer's destination became known. Snap counts and usage could support a separate forecast of playing time. Testing additional seasons would show how well the model rankings hold up across transfer classes.
+
+Code: \url{https://github.com/ncdorn/cfb-transfer-prediction}.
+
+\clearpage
+\section{Contributions}
+Nicholas Dorn designed the research protocol and built the data pipeline as well as the models and audits. He ran the robustness checks and frozen test and produced the result figures. \textbf{Reese Dunne: [TODO: confirm contribution].} Both authors selected the research questions and reviewed the results and report.
+
+\section{AI Disclosure}
+Claude Code supported implementation and documentation. OpenAI Codex/ChatGPT assisted with figures and report editing. The authors designed the study and reviewed the generated work. They checked the reported results against saved checkpoints and take responsibility for the claims and citations.
+
+\section*{References}
+\renewcommand{\bibsection}{}
+{\small
+\setlength{\bibsep}{3pt}
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+}
+\end{document}
+
