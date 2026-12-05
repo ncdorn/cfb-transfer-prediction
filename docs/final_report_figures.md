@@ -67,3 +67,12 @@ MPLCONFIGDIR=/private/tmp/cfb-figure-matplotlib \
 **Source and authoring for Figures 5–6:** Figure 6 uses `models.*.seed_metrics[*].by_position` in the same saved Stage 6 report, averaging its already-computed seed MAEs, with sample counts from `coverage`. Full-precision values and the source hash are retained in `outputs/final_report/figures/figure_6_test_data.json`. [`create_test_figure_slides.mjs`](../scripts/create_test_figure_slides.mjs) appends Figures 5 and 6 in separate Artifact Session calls, taking the corresponding extracts and structured notes. Figure 5 contains two native scatter charts; Figure 6 contains eight native bar charts. Every plotted value comes from the saved test report. No models, predictions, forecast errors, bootstraps or test evaluations are rerun.
 
 For visual revisions in the completed six-slide deck, pass `replace: true` with the same figure extract to its callback. This replaces only that figure's native objects, retaining its slide ID and speaker notes. Figure 5 aligns model labels, the dot plot and exact scores in separate columns; light horizontal guides are visual references, not additional observations. Figure 6 displays GRU, tree and persistence from top to bottom, with model labels shared by the two metrics in each position panel. Native horizontal-bar source categories/values are reversed together to achieve this display order. Blue denotes GRUs, teal trees and gray persistence; the confidence-interval colors in Figure 5(b) instead identify cluster groupings through its local legend.
+
+## Report results figure (Figure 2 in the submitted report)
+
+The submitted report's Figure 2 is a compact matplotlib version of Figures 5(a) and 5(b), drawn by [`create_results_figure.py`](../scripts/create_results_figure.py). Panel (a) shows S and auxiliary GP MAE for the five frozen models. Panel (b) shows the three declared paired contrasts with athlete- and destination-school-cluster 95% intervals. Every value is copied from the [Stage 6 evaluation](regular_season_rate_stage6_evaluation.md). The script reads no player data and reruns no models. It writes `report_results_figure.pdf` and `.png` to `outputs/final_report/figures/` (ignored by Git). Using the authoring environment from [Reproduce](#reproduce):
+
+```sh
+MPLCONFIGDIR=/private/tmp/cfb-figure-matplotlib \
+  /private/tmp/cfb-figures-venv/bin/python scripts/create_results_figure.py
+```
