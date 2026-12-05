@@ -44,15 +44,16 @@ The independent 2025 outcome audit and its outcome-only publication remain defer
 
 ## Verification and reproduction
 
-Use the existing locked environment from the repository root:
+For a new checkout, start with the [running and reproduction guide](reproduction.md) and obtain the frozen artifact bundle. Use Python 3.12.5 and the locked environment from the repository root. Checkpoint/result reproduction is read-only through `scripts/reproduce_release.py`; the optional commands below train a fresh development rehearsal:
 
 ```sh
-LOKY_MAX_CPU_COUNT=1 /private/tmp/cfb-stage3-venv/bin/python -m unittest discover -s tests -p 'test_rate_final*.py'
-LOKY_MAX_CPU_COUNT=1 /private/tmp/cfb-stage3-venv/bin/python scripts/run_rates_final_v2.py check
-LOKY_MAX_CPU_COUNT=1 /private/tmp/cfb-stage3-venv/bin/python scripts/run_rates_final_v2.py rehearse \
-  --output-dir outputs/regular_season_rates/finalization/stage4_destination_2026_12_02/rehearsal
-LOKY_MAX_CPU_COUNT=1 /private/tmp/cfb-stage3-venv/bin/python scripts/run_rates_final_v2.py verify \
-  --output-dir outputs/regular_season_rates/finalization/stage4_destination_2026_12_02/rehearsal
+uv sync --locked --python 3.12.5
+LOKY_MAX_CPU_COUNT=1 uv run --locked python -m unittest discover -s tests -p 'test_rate_final*.py'
+LOKY_MAX_CPU_COUNT=1 uv run --locked python scripts/run_rates_final_v2.py check
+LOKY_MAX_CPU_COUNT=1 uv run --locked python scripts/run_rates_final_v2.py rehearse \
+  --output-dir outputs/reproduction/retrained-2024
+LOKY_MAX_CPU_COUNT=1 uv run --locked python scripts/run_rates_final_v2.py verify \
+  --output-dir outputs/reproduction/retrained-2024
 ```
 
 The 2024 rehearsal uses the fixed durations, with all training before 2024. Verification recomputes every model's training transforms/scales, verifies recipes/durations/corpus lineage, and reproduces checkpoints, predictions and the full report. It must also retain the original player-only and persistence predictions exactly. The shared development ledger continues from the v1 rehearsal's 1.377670562h, with a 12h limit. All final refit/prediction/scoring remains within the original 3h limit. Retry attempts require a fresh output directory and `--prior-run` pointing to the immediately previous attempt; never reset the ledger.

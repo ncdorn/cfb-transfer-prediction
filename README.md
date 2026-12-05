@@ -1,38 +1,70 @@
 # College Football Transfer Fit
 
-CS230 research project to predict a transfer player's first-season opportunity and production at a destination. The project tests destination context, same-school next-season pretraining followed by transfer fine-tuning, and sequence modeling of player histories. Pretraining and season-level sequences are required contributions; destination-roster attention is future work. See the [working outline](docs/cfb_transfer_fit_outline_draft.md) for the prediction task, experiments, and research safeguards.
+CS230 project forecasting a college football transfer player's first-season regular-season count/game and yards/game. The final comparison uses pretrained GRUs, boosted trees, and persistence. Start below to run the code; [experiment details](docs/regular_season_rate_stage6_evaluation.md) describe the research and results.
 
-## Start here
+## 1. Install and run the tests
 
-**Current priority:** The [2025 outcome audit and one-time evaluation](docs/regular_season_rate_stage6_evaluation.md) are complete. All seven audit gates pass without waivers; all five frozen variants were scored on the same 432 positive-GP rate pairs out of 592 predicted candidates. Primary player-only GRU S=0.7000, secondary tree=0.7104; destination GRU/tree=0.6968/0.7057; persistence=0.8470 (lower is better). All declared paired intervals include zero. Models, settings and the [5,328 sealed predictions](docs/regular_season_rate_stage5_predictions.md) remain unchanged. Finish the course report and submission materials using these saved results; do not tune or rescore against test errors.
-
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.12.
-2. Run `uv sync` in this directory.
-3. Request a [CFBD API key](https://api.collegefootballdata.com/getting-started) before the data audit. Store it outside the repository and expose it as `CFBD_API_KEY` in your shell.
-
-Collaborators and coding agents should follow the [CFBD API guide](docs/cfbd_api_guide.md) for authentication, cache reuse, request budgeting, and the full audit workflow from a fresh clone.
-
-The [Phase 0 CFBD audit](docs/phase0_data_audit.md) and same-school coverage audit are implemented. The [Phase 1 dataset contract](docs/phase1_dataset.md) defines a conservative retrospective dataset with shared flat/sequence inputs, provenance, and rolling folds. [Phase 2 baselines](docs/phase2_baselines.md) are trained on the 2023/2024 development folds: persistence, ridge regression, boosted trees, and player-only/destination-aware MLPs with one/three history seasons. [Phase 3 scratch GRUs](docs/phase3_sequence.md) add sequence-versus-MLP comparisons, a destination ablation, and an order diagnostic. [Phase 4](docs/phase4_pretraining.md) implements same-school pretraining and transfer fine-tuning for both matched-history encoders. [Phase 5](docs/phase5_robustness.md) completes robustness checks, audits human projections, and freezes the final comparison. The 2025 test remains unevaluated.
-
-## Reproduce the original totals dataset and baselines
-
-Reproduce the offline Phase 1 dataset from the populated cache:
+Use Python **3.12.5** and [uv](https://docs.astral.sh/uv/getting-started/installation/). The frozen experiment checks the exact Python and package versions; a different Python 3.12 patch version will fail verification.
 
 ```sh
-uv sync --locked
-.venv/bin/python scripts/build_phase1_dataset.py
-LOKY_MAX_CPU_COUNT=1 .venv/bin/python -m unittest discover -s tests -v
-LOKY_MAX_CPU_COUNT=1 .venv/bin/python scripts/run_phase2.py pilot --output-dir outputs/phase2/pilot
-LOKY_MAX_CPU_COUNT=1 .venv/bin/python scripts/run_phase2.py development --output-dir outputs/phase2/development
-.venv/bin/python scripts/summarize_phase2.py
+git clone --branch v0.1.0 https://github.com/ncdorn/cfb-transfer-prediction.git
+cd cfb-transfer-prediction
+uv python install 3.12.5
+uv sync --locked --python 3.12.5
+LOKY_MAX_CPU_COUNT=1 uv run --locked python -m unittest discover -s tests
 ```
 
-Use new output directories for repeat training runs; see the Phase 2 instructions for `--pilot` and `--run-dir`. The first version retains 1,799 transfers and 17,860 same-school examples after conservative identity exclusions. Historical position timing and destination knowledge remain unverified; see the contract for limits. The original Phase 2 development winner scores 0.6382 versus persistence's 0.7168 and a post hoc constant position median's 0.6978; an exploratory one-season MLP regularization diagnostic reached 0.6376. The original Phase 3/4 comparisons did not improve that result. Sequential [Phase 4 optimizer follow-ups](docs/phase4_finetuning_diagnostic.md) reach **0.6256 with a scratch player-only GRU**, versus 0.6305 for the best pretrained GRU. [Phase 5](docs/phase5_robustness.md) freezes that development choice but finds the initialization ranking reverses under athlete purging (scratch 0.6601, pretrained 0.6318). The verified human benchmark covers only one 2024 quarterback and supports no general comparison. The 2025 test remains unevaluated.
+The tests use synthetic fixtures and need no data download, CFBD API key, or GPU. The locked model environment was checked on macOS with CPU execution; Linux and Windows have not been independently verified. An existing historical reader can emit a non-failing `ResourceWarning`.
 
-Follow the [Phase 3 reproduction instructions](docs/phase3_sequence.md#reproduce) to pilot/train the scratch GRUs, then the [Phase 4 instructions](docs/phase4_pretraining.md#reproduce) to pretrain/fine-tune both encoders and verify checkpoint lineage. Their required `--prior-run` argument carries forward compute from the latest development run. The [Phase 5 commands](docs/phase5_robustness.md#reproduce) verify the original robustness artifacts and historical frozen contract without evaluating 2025. Complete R1–R5 of the revised plan before final testing.
+## 2. Reproduce the final results
 
-The subsequent [games-played experiment](docs/player_exposure.md) adds audited prior full-season appearances and matching per-game production rates. Across five controlled variants, it does not improve development performance: games plus rates score 0.6295 versus the original GRU's 0.6256. All 61 tests pass and 30 new checkpoints reproduce predictions exactly. The 2025 test remains unevaluated.
+**A GitHub checkout alone does not contain the research data or checkpoints.** Obtain these two files from the project authors with the course submission:
 
-A separate [rate-output experiment](docs/rate_outputs.md) directly predicts count/game and yards/game, with games played as an auxiliary output. On matching full-season labels, it improves the rate score to **0.6666** versus **0.7489** for a matched totals-plus-games GRU and **0.7714** for persistence. These rate scores are distinct from the original totals benchmark. All 65 tests pass; all 12 new checkpoints reproduce predictions. Reported-games MAE remains about 3.2 games on the observed-participation subset, and 2025 remains excluded.
+- `cfb-reproduction-v0.1.0.tar.gz`
+- `cfb-reproduction-v0.1.0.tar.gz.sha256`
 
-Keep source records with retrieval metadata. Do not commit API keys, raw data, derived datasets, model checkpoints, or generated outputs.
+The authors must share this bundle separately; it is not currently a GitHub release attachment. It contains frozen processed inputs, checkpoints, predictions, result reports, and the evidence needed to verify them. It excludes the final manuscript, credentials, and unrelated experiment outputs. No API key or network data collection is needed after installation and download.
+
+Copy the two files into `outputs/reproduction/`, then run these commands from the repository root (macOS/Linux shell):
+
+```sh
+(cd outputs/reproduction && shasum -a 256 -c cfb-reproduction-v0.1.0.tar.gz.sha256)
+tar -xzf outputs/reproduction/cfb-reproduction-v0.1.0.tar.gz -C .
+LOKY_MAX_CPU_COUNT=1 uv run --locked python scripts/run_rates_final_v2.py check
+LOKY_MAX_CPU_COUNT=1 uv run --locked python scripts/reproduce_release.py
+```
+
+The last command reloads checkpoints, reproduces every prediction, and compares the complete development and test reports exactly. It also verifies artifact hashes and audit evidence, including portable mappings for historical absolute paths. It fails if anything differs and does not modify the original runs or evaluation markers.
+
+Expected output includes:
+
+```text
+2024: 4131 predictions and complete report match exactly
+2025: 5328 predictions and complete report match exactly
+```
+
+The printed 2025 scores round to:
+
+| Model | Normalized rate MAE (lower is better) |
+| --- | ---: |
+| Player-only pretrained GRU (primary) | 0.7000 |
+| Player-only boosted tree (secondary) | 0.7104 |
+| Destination-context pretrained GRU | 0.6968 |
+| Destination-context boosted tree | 0.7057 |
+| Persistence | 0.8470 |
+
+All models use the same 432 audited positive-GP rate pairs from 592 candidates. The declared paired confidence intervals include zero. Scores average seed-specific errors, not ensemble predictions.
+
+## 3. Retrain or inspect the pipeline
+
+See the [running and reproduction guide](docs/reproduction.md) for fresh training, expected artifacts, troubleshooting, and packaging/sharing the bundle. Reproducing saved results above is distinct from retraining; do not overwrite archived experiment directories or rerun the original once-only `evaluate` command.
+
+For collecting data from scratch, follow the [CFBD API guide](docs/cfbd_api_guide.md). This needs your own API key, request budgeting, and official participation audits. Live sources can change and are not a substitute for the frozen bundle when checking the submitted results.
+
+## Research documentation
+
+- [Final frozen model contract](docs/regular_season_rate_final_evaluation_v2.md), [sealed predictions](docs/regular_season_rate_stage5_predictions.md), and [final evaluation](docs/regular_season_rate_stage6_evaluation.md).
+- [Rate experiment plan](docs/regular_season_rate_plan.md), [configuration index](config/README.md), and [report figure tooling](docs/final_report_figures.md).
+- Historical totals experiments: [Phase 1 dataset](docs/phase1_dataset.md), [Phase 2 baselines](docs/phase2_baselines.md), [Phase 3 GRUs](docs/phase3_sequence.md), [Phase 4 pretraining](docs/phase4_pretraining.md), and [Phase 5 robustness](docs/phase5_robustness.md). These are earlier experiments, not the final regular-season rate benchmark.
+
+Keep API keys, raw/processed data, checkpoints, generated outputs, and the local final report out of Git.
