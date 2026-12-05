@@ -2,6 +2,8 @@
 
 ## rates-v2 (labels-v3)
 
+**Stage 2 update (December 2, 2026):** the [reserved-player history audit](reserved_player_history_audit.md) publishes `reserved-history-v3`, a separate 592-example input artifact with 970 accepted historical GP slots (offsets −3/−2/−1: 183/351/436), preserving all 813 originally accepted rates-v2 history GP values. It leaves every 2025 outcome masked and rates-v2/development data unchanged. Historical coverage tables below describe the original builds; the [R5 final runner](regular_season_rate_final_evaluation_v2.md) now explicitly validates and integrates this artifact, with [final 2025 predictions now saved and sealed](regular_season_rate_stage5_predictions.md), with [2025 outcomes subsequently audited and all five variants evaluated once](regular_season_rate_stage6_evaluation.md).
+
 Built November 11, 2026 as **regular-season-rates-v2**: the same builder, base folds and rules as rates-v1, joined to [labels-v3](regular_season_participation_labels.md) instead of labels-v2. R3/R4 were [rerun on it](regular_season_rate_v2_rerun.md) as a post hoc sensitivity check. The frozen v1 results stay on rates-v1.
 
 labels-v3 fails two participation gates, and [`config/regular_season_rates_dataset_v2.json`](../config/regular_season_rates_dataset_v2.json) waives both by name, with reasons. The user approved the waivers on November 11, 2026. The waivers apply only to the pinned accepted-label SHA-256 (`2103b212…`), and each needs a written reason. The builder fails on any unnamed failing gate, any waiver of a passing gate, or any accepted StatCrew label while that gate is waived. It records the gates and waivers in the manifest.

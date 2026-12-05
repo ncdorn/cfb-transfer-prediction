@@ -1,5 +1,7 @@
 # R3/R4 rerun on rates-v2 (labels-v3)
 
+**Finalization update (December 2, 2026):** the subsequent [Stage 3 augmentation experiment](regular_season_rate_augmentation.md) completed and verified with no augmentation adopted. Its development `run.json` is the latest compute-ledger tip (1.373219 cumulative hours); the shuffled diagnostic described below is its predecessor. Historical results and scripts remain unchanged, and 2025 remains sealed.
+
 Run November 11, 2026. The R3 development comparisons and R4 robustness checks were rerun unchanged on [rates-v2](regular_season_rate_dataset.md), which joins the same `retrospective-v1` folds to labels-v3. The runners, grids, seeds, selection, bootstrap and purge rules are the v1 rules; only the dataset and output paths differ. 2025 was not evaluated.
 
 This is not a pre-registered test. labels-v3 was built after the v1 R3/R4 results were seen, and two participation gates were waived to build rates-v2. Read it as a label-coverage sensitivity check of the v1 conclusions. The v1 results remain the frozen reference.

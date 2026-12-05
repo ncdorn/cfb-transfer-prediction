@@ -1,0 +1,55 @@
+{
+  "selection": "Post hoc pair illustrating fully masked statistical histories; not representative performance evidence. No 2025 rows loaded.",
+  "model": "Adopted c8 pretrained player-only GRU, saved 2024 development forecasts.",
+  "source_sha256": {
+    "data/processed/regular_season_rates/rates-v2/flat.jsonl": "940467ec12342af62474db529e6cc8dd61b9db3497f3739bb9c8642c14d1930b",
+    "data/processed/regular_season_rates/rates-v2/source.jsonl": "1f0a51af9653890c6044efffd4ea7a9aa4e0160d4f103574a6c66a88880a062b",
+    "outputs/regular_season_rates/rates_v2/gru_tuning/predictions.jsonl": "e96bb295777c6987204f58ddc5a67231da6e648eb3d55373737e43335323e77d"
+  },
+  "cases": [
+    {
+      "example_id": "transfer:2024:4870864:Oregon State",
+      "player_name": "Gabarri Johnson",
+      "observed_yards_per_game": 29.0,
+      "observed_gp": 6,
+      "all_history_statistics_masked": true,
+      "saved_seed_forecasts": [
+        {
+          "seed": 0,
+          "yards_per_game": 41.21044135015133
+        },
+        {
+          "seed": 1,
+          "yards_per_game": 33.39461881483358
+        },
+        {
+          "seed": 2,
+          "yards_per_game": 20.160310146972748
+        }
+      ],
+      "mean_forecast_for_display_only": 31.588456770652552
+    },
+    {
+      "example_id": "transfer:2024:4870819:Pittsburgh",
+      "player_name": "Eli Holstein",
+      "observed_yards_per_game": 222.5,
+      "observed_gp": 10,
+      "all_history_statistics_masked": true,
+      "saved_seed_forecasts": [
+        {
+          "seed": 0,
+          "yards_per_game": 41.21044135015133
+        },
+        {
+          "seed": 1,
+          "yards_per_game": 33.39461881483358
+        },
+        {
+          "seed": 2,
+          "yards_per_game": 20.160310146972748
+        }
+      ],
+      "mean_forecast_for_display_only": 31.588456770652552
+    }
+  ]
+}
