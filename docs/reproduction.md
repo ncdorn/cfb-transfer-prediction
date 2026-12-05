@@ -60,7 +60,7 @@ uv run --locked python scripts/package_reproduction_artifacts.py \
 
 The packager checks frozen input/checkpoint/evidence hashes, includes only the required untracked data/output files, and writes a `.sha256` checksum alongside the archive. It refuses to overwrite either file. It excludes `final_report/`, API credentials, environments, and unrelated cached data. Use a new filename if rebuilding an existing archive.
 
-Share the code release link, archive, and checksum together in the course submission. A course-only Google Drive link or the course file-upload system keeps the artifact handoff separate from the public source repository. If using a download link, grant teaching staff access and test the link using an account without owner privileges. The README currently states that authors supply the bundle separately; no public artifact download has been published.
+The archive and checksum are attached to the [v0.1.0 GitHub release](https://github.com/ncdorn/cfb-transfer-prediction/releases/tag/v0.1.0), with direct download links in the README. Share that release link in the course submission so teaching staff can obtain the code and both files in one place. Data and checkpoints remain outside the Git source tree.
 
 Before handing it over, extract the archive into a fresh checkout, install with `uv sync --locked --python 3.12.5`, and run the README commands. Checkpoint/report reproduction is a separate check from training again from scratch. Do not claim full retraining has been verified unless that run and its verifier have completed.
 

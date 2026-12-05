@@ -18,12 +18,12 @@ The tests use synthetic fixtures and need no data download, CFBD API key, or GPU
 
 ## 2. Reproduce the final results
 
-**A GitHub checkout alone does not contain the research data or checkpoints.** Obtain these two files from the project authors with the course submission:
+**A GitHub checkout alone does not contain the research data or checkpoints.** Download these two files from the [v0.1.0 release](https://github.com/ncdorn/cfb-transfer-prediction/releases/tag/v0.1.0):
 
-- `cfb-reproduction-v0.1.0.tar.gz`
-- `cfb-reproduction-v0.1.0.tar.gz.sha256`
+- [cfb-reproduction-v0.1.0.tar.gz](https://github.com/ncdorn/cfb-transfer-prediction/releases/download/v0.1.0/cfb-reproduction-v0.1.0.tar.gz)
+- [cfb-reproduction-v0.1.0.tar.gz.sha256](https://github.com/ncdorn/cfb-transfer-prediction/releases/download/v0.1.0/cfb-reproduction-v0.1.0.tar.gz.sha256)
 
-The authors must share this bundle separately; it is not currently a GitHub release attachment. It contains frozen processed inputs, checkpoints, predictions, result reports, and the evidence needed to verify them. It excludes the final manuscript, credentials, and unrelated experiment outputs. No API key or network data collection is needed after installation and download.
+The release bundle contains frozen processed inputs, checkpoints, predictions, result reports, and the evidence needed to verify them. It excludes the final manuscript, credentials, and unrelated experiment outputs. No API key or network data collection is needed after installation and download.
 
 Copy the two files into `outputs/reproduction/`, then run these commands from the repository root (macOS/Linux shell):
 
