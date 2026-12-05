@@ -62,6 +62,8 @@ The packager checks frozen input/checkpoint/evidence hashes, includes only the r
 
 The archive and checksum are attached to the [v0.1.0 GitHub release](https://github.com/ncdorn/cfb-transfer-prediction/releases/tag/v0.1.0), with direct download links in the README. Share that release link in the course submission so teaching staff can obtain the code and both files in one place. Data and checkpoints remain outside the Git source tree.
 
+The repository is private. Give teaching staff repository access before submitting the link, and have them sign in when downloading. A release link alone does not grant access; unauthenticated requests return 404.
+
 Before handing it over, extract the archive into a fresh checkout, install with `uv sync --locked --python 3.12.5`, and run the README commands. Checkpoint/report reproduction is a separate check from training again from scratch. Do not claim full retraining has been verified unless that run and its verifier have completed.
 
 ## Verified handoff

@@ -20,6 +20,8 @@ The tests use synthetic fixtures and need no data download, CFBD API key, or GPU
 
 **A GitHub checkout alone does not contain the research data or checkpoints.** Download these two files from the [v0.1.0 release](https://github.com/ncdorn/cfb-transfer-prediction/releases/tag/v0.1.0):
 
+This repository is private. Teaching staff need repository access and must sign in to GitHub to clone the code or download the release files; otherwise GitHub returns 404.
+
 - [cfb-reproduction-v0.1.0.tar.gz](https://github.com/ncdorn/cfb-transfer-prediction/releases/download/v0.1.0/cfb-reproduction-v0.1.0.tar.gz)
 - [cfb-reproduction-v0.1.0.tar.gz.sha256](https://github.com/ncdorn/cfb-transfer-prediction/releases/download/v0.1.0/cfb-reproduction-v0.1.0.tar.gz.sha256)
 
